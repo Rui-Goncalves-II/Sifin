@@ -91,12 +91,13 @@ public class GastosDashboardPanel extends BorderPane {
         double gdt = svc.calcularGDT(anoSelecionado);
         double gmt = svc.calcularGMT(anoSelecionado);
         double gmp = svc.calcularGMP();
+        double vma = svc.calcularValorMensalAtivas();
 
         List<ResumoMensal> porMes = svc.calcularPorMes(anoSelecionado);
 
         contentBox.getChildren().clear();
         contentBox.getChildren().add(buildKpiRow(gt, gat, gdt, gmt));
-        contentBox.getChildren().add(buildGmpCard(gmp));
+        contentBox.getChildren().add(buildMensalidadesRow(gmp, vma));
         contentBox.getChildren().add(buildMultiLineChart(porMes));
         contentBox.getChildren().add(buildTotalLineChart(porMes));
         contentBox.getChildren().add(buildTabelaMensal(porMes));
@@ -140,9 +141,9 @@ public class GastosDashboardPanel extends BorderPane {
         return card;
     }
 
-    // ── GMP card ─────────────────────────────────────────────────────────
+    // ── GMP + valor mensal das mensalidades ativas ───────────────────────
 
-    private HBox buildGmpCard(double gmp) {
+    private HBox buildMensalidadesRow(double gmp, double vma) {
         int anoAtual = java.time.LocalDate.now().getYear();
 
         VBox card = new VBox(6);
@@ -163,8 +164,12 @@ public class GastosDashboardPanel extends BorderPane {
         card.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(card, Priority.ALWAYS);
 
-        HBox row = new HBox(card);
-        return row;
+        VBox vmaCard = makeKpiCard("Valor mensal das mensalidades", FormatUtil.brl(vma),
+                "Soma das mensalidades ativas", "#bc8cff");
+        vmaCard.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(vmaCard, Priority.ALWAYS);
+
+        return new HBox(12, card, vmaCard);
     }
 
     // ── Gráfico multi-série (GAT + GDT + GMT) ────────────────────────────

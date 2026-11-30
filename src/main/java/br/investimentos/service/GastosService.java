@@ -72,6 +72,13 @@ public class GastosService {
         return total;
     }
 
+    public double calcularValorMensalAtivas() {
+        return repo.findMensalidades().stream()
+                .filter(Gasto::isAtiva)
+                .mapToDouble(Gasto::getValor)
+                .sum();
+    }
+
     public double calcularGT(int ano) {
         return calcularGAT(ano) + calcularGDT(ano) + calcularGMT(ano);
     }
