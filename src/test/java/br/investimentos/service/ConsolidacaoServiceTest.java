@@ -40,7 +40,7 @@ class ConsolidacaoServiceTest {
     @BeforeEach
     void setUp() {
         svc = new ConsolidacaoService(invRepo, movRepo, vtaRepo, vaiRepo, aporteRepo, vacRepo, rendimentoService, rvService);
-        when(invRepo.findAll()).thenReturn(List.of(rf, rv, usd));
+        lenient().when(invRepo.findAll()).thenReturn(List.of(rf, rv, usd));
     }
 
     @Test
@@ -83,6 +83,24 @@ class ConsolidacaoServiceTest {
         assertEquals(1000, res.get(0).total(), 1e-9);
         verify(aporteRepo, never()).findByInvestimentoEAno(anyInt(), anyInt());
         verify(movRepo, never()).findByInvestimentoEAno(eq(3), anyInt());
+    }
+
+    @Test
+    void patrimonioTotal_naoSomaDividendos() {
+        when(invRepo.findByTipo(TipoInvestimento.RENDA_VARIAVEL)).thenReturn(List.of(rv));
+        when(aporteRepo.findByInvestimentoEAno(2, 2025)).thenReturn(List.of(
+                ap(TipoOperacaoRv.COMPRA, 800, 3),
+                ap(TipoOperacaoRv.DIVIDENDO, 50, 4)));
+        when(rvService.calcular(2)).thenReturn(
+                new RendaVariavelService.Posicao(800, 100, 8, 50, 10, 1050, 200, 25, 250, 31.25));
+
+        var r = svc.calcular(2025, EnumSet.of(TipoInvestimento.RENDA_VARIAVEL));
+
+        assertEquals(1000, r.parv(), 1e-9);
+        assertEquals(1000, r.vtarv(), 1e-9);
+        assertEquals(1000, r.pta(), 1e-9, "dividendos não entram no patrimônio");
+        assertEquals(50, r.dta(), 1e-9);
+        assertEquals(50, r.vtra(), 1e-9, "dividendos continuam em Ganho / Perda");
     }
 
     private static Investimento inv(int id, TipoInvestimento tipo) {

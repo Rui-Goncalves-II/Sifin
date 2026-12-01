@@ -43,6 +43,8 @@ public class RendaFixaDetalhePanel extends BorderPane {
     private final Consumer<Node> navigate;
 
     private int anoSelecionado;
+    /** Toggle do card "Aportado": false = ano selecionado (padrão), true = histórico total. */
+    private boolean aportadoMostrarTotal = false;
 
     public RendaFixaDetalhePanel(Investimento inv, InvestimentoRepository invRepo,
                                   MovimentacaoRepository movRepo, VtaMensalRepository vtaRepo,
@@ -79,7 +81,11 @@ public class RendaFixaDetalhePanel extends BorderPane {
         combo.getItems().add(ANO_TODOS);
         combo.setValue(anoSelecionado);
         combo.setOnAction(e -> {
-            if (combo.getValue() != null) { anoSelecionado = combo.getValue(); construir(); }
+            if (combo.getValue() != null) {
+                anoSelecionado = combo.getValue();
+                aportadoMostrarTotal = false;
+                construir();
+            }
         });
         return combo;
     }
@@ -160,6 +166,7 @@ public class RendaFixaDetalhePanel extends BorderPane {
             sumGrid.add(metricCard("Rendimento %", pctStr, rTotal >= 0 ? "positive" : "negative"), 3, 0);
         }
         sumGrid.add(buildCrescimentoCard(), 0, 1);
+        sumGrid.add(buildAportadoCard(), 1, 1);
 
         // Info do ativo
         String subInfo = (inv.getSubtipo() != null ? inv.getSubtipo() : "—") +
@@ -529,6 +536,48 @@ public class RendaFixaDetalhePanel extends BorderPane {
         c = CrescimentoService.rendaFixa(0, rendSvc.calcularTotalAportado(inv.getId()),
                 vtaRepo.findUltimo(inv.getId()).map(VtaMensal::getVta).orElse(null));
         return UIUtil.cardCrescimento("Crescimento Total", "Valor inicial", c, null);
+    }
+
+    /** Aportado líquido (depósitos − saques) no ativo: ano selecionado ou histórico total, via toggle. */
+    private VBox buildAportadoCard() {
+        double total = rendSvc.calcularTotalAportado(inv.getId());
+
+        Label t = new Label();
+        t.getStyleClass().add("card-title");
+        Label v = new Label();
+        v.getStyleClass().addAll("card-value-sm", "neutral");
+
+        HBox hdr = new HBox(6, t);
+        hdr.setAlignment(Pos.CENTER_LEFT);
+
+        if (anoSelecionado == ANO_TODOS) {
+            t.setText("Aportado Total");
+            v.setText(FormatUtil.brl(total));
+        } else {
+            double doAno = rendSvc.calcularSam(inv.getId(), anoSelecionado, 12, 31);
+            Button togAno = new Button("Ano");
+            Button togTotal = new Button("Total");
+            togAno.getStyleClass().addAll("pill-btn", "pill-chart", "pill-rf");
+            togTotal.getStyleClass().addAll("pill-btn", "pill-chart", "pill-rf");
+            Runnable atualizar = () -> {
+                togAno.getStyleClass().remove("active");
+                togTotal.getStyleClass().remove("active");
+                (aportadoMostrarTotal ? togTotal : togAno).getStyleClass().add("active");
+                t.setText(aportadoMostrarTotal ? "Aportado Total" : "Aportado " + anoSelecionado);
+                v.setText(FormatUtil.brl(aportadoMostrarTotal ? total : doAno));
+            };
+            togAno.setOnAction(e -> { aportadoMostrarTotal = false; atualizar.run(); });
+            togTotal.setOnAction(e -> { aportadoMostrarTotal = true; atualizar.run(); });
+            atualizar.run();
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            hdr.getChildren().addAll(spacer, togAno, togTotal);
+        }
+        GlossarioTooltip.aplicar(t, "Total Aportado");
+
+        VBox card = new VBox(4, hdr, v);
+        card.getStyleClass().add("card");
+        return card;
     }
 
     private VBox metricCard(String title, String value, String valueStyle) {

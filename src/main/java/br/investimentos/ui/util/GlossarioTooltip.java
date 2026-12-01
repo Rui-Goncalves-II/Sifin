@@ -29,11 +29,11 @@ public final class GlossarioTooltip {
         SIGLAS.put("VIARV", "VIARV — Valor Investido Acumulado em Renda Variável\n= Σ (qtd × preço) das compras");
         SIGLAS.put("PARV",  "PARV — Patrimônio Atual em Renda Variável\n= Σ (VAC × QC) — sempre valor atual de mercado");
         SIGLAS.put("DTA",   "DTA — Dividendos Totais Acumulados\n= Σ dividendos RV no período");
-        SIGLAS.put("VTARV", "VTARV — Valor Total Acumulado em Renda Variável\n= PARV + DTA");
+        SIGLAS.put("VTARV", "VTARV — Valor Total Acumulado em Renda Variável\n= PARV (VAC × QC)\nDividendos não entram — ficam em DTA/VTRA.");
         SIGLAS.put("Crescimento Patrimonial",    "PCPA — Percentual de Crescimento Patrimonial\n= (VTRA / PTA) × 100");
         SIGLAS.put("Rendimento sobre Investido", "PRAT — Percentual de Rendimento sobre Investido\n= (VTRA / VTIA) × 100");
         // ── KPI cards do Dashboard ───────────────────────────────────────
-        SIGLAS.put("Patrimônio Total",  "Patrimônio Total (PTA)\n= VTARF + VTARV + Dólar\nSoma de todos os ativos a valor atual de mercado.");
+        SIGLAS.put("Patrimônio Total",  "Patrimônio Total (PTA)\n= VTARF + VTARV + Dólar\nSoma de todos os ativos a valor atual de mercado.\nDividendos não entram (contam em Ganho / Perda).");
         SIGLAS.put("Total Investido",   "Total Investido (VTIA)\n= VIARF + VIARV\nCapital líquido efetivamente aplicado no período.");
         SIGLAS.put("Ganho / Perda",     "Ganho / Perda (VTRA)\n= RARF + DTA\nRendimentos de Renda Fixa + Dividendos de Renda Variável.");
         SIGLAS.put("Aportado",          "Aportado no período\n= Σ Depósitos RF + Dólar + Σ Compras RV − Σ Saques RF + Dólar − Σ Vendas RV\nCapital líquido aportado no período.");

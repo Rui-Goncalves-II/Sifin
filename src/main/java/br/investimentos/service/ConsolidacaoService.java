@@ -117,7 +117,9 @@ public class ConsolidacaoService {
             }
         }
 
-        double vtarv = parv + dta;
+        // Dividendos não entram no patrimônio (evita dupla contagem quando reinvestidos/depositados);
+        // continuam em DTA/VTRA (Ganho / Perda).
+        double vtarv = parv;
         double vtia = viarf + viarv;
         double vtra = rarf + dta;
         double pta = vtarf + vtarv;
