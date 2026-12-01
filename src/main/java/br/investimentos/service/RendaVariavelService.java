@@ -25,7 +25,7 @@ public class RendaVariavelService {
             double vma,    // valor médio de aquisição
             double d,      // total dividendos recebidos
             double vac,    // último VAC conhecido
-            double ptg,    // (vac * qc) + d
+            double ptg,    // vac * qc (dividendos não entram)
             double leb,    // (vac * qc) - vtp
             double lebPct, // (leb/vtp)*100
             double lea,    // leb + d
@@ -51,7 +51,7 @@ public class RendaVariavelService {
         Optional<VacMensal> vacOpt = vacRepo.findUltimo(investimentoId);
         double vac = vacOpt.map(VacMensal::getVac).orElse(0.0);
 
-        double ptg = vac * qc + d;
+        double ptg = vac * qc;
         double leb = vac * qc - vtp;
         double lebPct = vtp > 0 ? (leb / vtp) * 100 : 0;
         double lea = leb + d;

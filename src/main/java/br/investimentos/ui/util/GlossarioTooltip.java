@@ -57,7 +57,7 @@ public final class GlossarioTooltip {
         SIGLAS.put("QC",    "QC — Quantidade de Cotas\n= Cotas compradas − cotas vendidas");
         SIGLAS.put("VMA",   "VMA — Valor Médio de Aquisição\n= VTP / QC");
         SIGLAS.put("VAC",   "VAC — Valor Atual por Cota\nCotação atual do ativo (API ou informada manualmente)");
-        SIGLAS.put("PTG",   "PTG — Patrimônio Total com Ganhos\n= (VAC × QC) + Dividendos");
+        SIGLAS.put("PTG",   "PTG — Patrimônio Total do ativo\n= VAC × QC (dividendos não entram)");
         SIGLAS.put("LEB",   "LEB — Lucro/Prejuízo Estimado Bruto\n= (VAC × QC) − VTP");
         SIGLAS.put("LEB %", "LEB % — Rentabilidade Bruta\n= (LEB / VTP) × 100");
         SIGLAS.put("LEA",   "LEA — Lucro/Prejuízo Estimado Acumulado\n= LEB + Dividendos");
