@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 public class VacFormDialog extends Dialog<Void> {
 
-    /** Novo registro — período padrão = mês/ano atual. */
+    /** Novo registro — data padrão = hoje. */
     public VacFormDialog(Investimento inv, VacMensalRepository vacRepo) {
         this(inv, vacRepo, null);
     }
@@ -24,6 +24,7 @@ public class VacFormDialog extends Dialog<Void> {
         initModality(Modality.APPLICATION_MODAL);
 
         LocalDate hoje = LocalDate.now();
+        int diaInicial = existente != null ? existente.getPeriodoDia() : hoje.getDayOfMonth();
         int mesInicial = existente != null ? existente.getPeriodoMes() : hoje.getMonthValue();
         int anoInicial = existente != null ? existente.getPeriodoAno() : hoje.getYear();
 
@@ -32,6 +33,9 @@ public class VacFormDialog extends Dialog<Void> {
         form.setPadding(new Insets(20, 24, 20, 24));
         form.setMinWidth(380);
 
+        ComboBox<Integer> fDia = new ComboBox<>();
+        for (int d = 1; d <= 31; d++) fDia.getItems().add(d);
+        fDia.setValue(diaInicial);
         ComboBox<Integer> fMes = new ComboBox<>();
         for (int m = 1; m <= 12; m++) fMes.getItems().add(m);
         fMes.setValue(mesInicial);
@@ -42,13 +46,14 @@ public class VacFormDialog extends Dialog<Void> {
 
         // Ao editar, período é fixo
         if (existente != null) {
+            fDia.setDisable(true);
             fMes.setDisable(true);
             fAno.setDisable(true);
         }
 
-        HBox periodoBox = new HBox(8, fMes, new Label("/ "), fAno);
+        HBox periodoBox = new HBox(8, fDia, new Label("/"), fMes, new Label("/ "), fAno);
         periodoBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        addRow(form, 0, "Período", periodoBox);
+        addRow(form, 0, "Data (dia/mês/ano)", periodoBox);
 
         TextField fVac = new TextField();
         InputUtil.applyDecimalFilter(fVac);
@@ -58,7 +63,7 @@ public class VacFormDialog extends Dialog<Void> {
         if (existente != null) {
             fVac.setText(String.valueOf(existente.getVac()).replace(".", ","));
         } else {
-            vacRepo.find(inv.getId(), mesInicial, anoInicial).ifPresent(v ->
+            vacRepo.find(inv.getId(), diaInicial, mesInicial, anoInicial).ifPresent(v ->
                     fVac.setText(String.valueOf(v.getVac()).replace(".", ",")));
         }
 
@@ -71,11 +76,18 @@ public class VacFormDialog extends Dialog<Void> {
 
         ((Button) getDialogPane().lookupButton(btnSalvar)).addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
             try {
+                int dia = fDia.getValue();
                 int mes = fMes.getValue();
                 int ano = Integer.parseInt(fAno.getText().strip());
+                if (dia > java.time.YearMonth.of(ano, mes).lengthOfMonth()) {
+                    errLabel.setText("Dia inválido para o mês informado.");
+                    e.consume();
+                    return;
+                }
                 double vac = InputUtil.parseDoubleField(fVac.getText());
                 VacMensal v = existente != null ? existente : new VacMensal();
                 v.setInvestimentoId(inv.getId());
+                v.setPeriodoDia(dia);
                 v.setPeriodoMes(mes);
                 v.setPeriodoAno(ano);
                 v.setVac(vac);

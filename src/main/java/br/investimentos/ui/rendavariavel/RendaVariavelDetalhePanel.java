@@ -114,15 +114,16 @@ public class RendaVariavelDetalhePanel extends BorderPane {
                         }
                         double preco = precoOpt.get();
                         LocalDate hoje = LocalDate.now();
-                        String mesAnoStr = String.format("%02d/%d", hoje.getMonthValue(), hoje.getYear());
+                        String dataStr = FormatUtil.diaMesAno(hoje.getDayOfMonth(), hoje.getMonthValue(), hoje.getYear());
                         Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
                                 ticker + ": R$ " + String.format("%.2f", preco).replace('.', ',') +
-                                "\nSalvar como VAC de " + mesAnoStr + "?",
+                                "\nSalvar como VAC de " + dataStr + "?",
                                 ButtonType.YES, ButtonType.NO);
                         conf.setTitle("Cotação encontrada");
                         conf.showAndWait().filter(r -> r == ButtonType.YES).ifPresent(r -> {
                             VacMensal vac = new VacMensal();
                             vac.setInvestimentoId(inv.getId());
+                            vac.setPeriodoDia(hoje.getDayOfMonth());
                             vac.setPeriodoMes(hoje.getMonthValue());
                             vac.setPeriodoAno(hoje.getYear());
                             vac.setVac(preco);
@@ -308,9 +309,9 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         vacTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         vacTable.setPrefHeight(200);
 
-        TableColumn<VacMensal, String> vcPer = new TableColumn<>("Período");
+        TableColumn<VacMensal, String> vcPer = new TableColumn<>("Data");
         vcPer.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-                FormatUtil.mesAno(c.getValue().getPeriodoMes(), c.getValue().getPeriodoAno())));
+                FormatUtil.diaMesAno(c.getValue().getPeriodoDia(), c.getValue().getPeriodoMes(), c.getValue().getPeriodoAno())));
         vcPer.setPrefWidth(100);
 
         TableColumn<VacMensal, String> vcVac = new TableColumn<>("VAC");
@@ -344,7 +345,7 @@ public class RendaVariavelDetalhePanel extends BorderPane {
                 btnDel.setOnAction(e -> {
                     VacMensal v = getTableView().getItems().get(getIndex());
                     Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
-                            "Excluir VAC de " + FormatUtil.mesAno(v.getPeriodoMes(), v.getPeriodoAno()) + "?",
+                            "Excluir VAC de " + FormatUtil.diaMesAno(v.getPeriodoDia(), v.getPeriodoMes(), v.getPeriodoAno()) + "?",
                             ButtonType.YES, ButtonType.NO);
                     conf.setTitle("Confirmar exclusão");
                     conf.showAndWait().ifPresent(bt -> {
@@ -359,83 +360,25 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         });
 
         vacTable.getColumns().addAll(vcPer, vcVac, vcFonte, vcAcoes);
-        vacTable.getItems().addAll(vacsDoAno);
+        List<VacMensal> vacsTabela = new ArrayList<>(vacsDoAno);
+        Collections.reverse(vacsTabela);
+        vacTable.getItems().addAll(vacsTabela);
 
-        HBox graficos = buildGraficos(vacsDoAno, opsDoAno);
+        HBox graficos = buildGraficos(opsDoAno);
         content.getChildren().addAll(grid, graficos, vacHistTitle, vacTable, opTitle, opTable);
         return content;
     }
 
-    private HBox buildGraficos(List<VacMensal> vacs, List<AporteRv> aportes) {
+    private HBox buildGraficos(List<AporteRv> aportes) {
         java.awt.Color bgCard  = new java.awt.Color(0x16, 0x1b, 0x22);
         java.awt.Color border  = new java.awt.Color(0x2a, 0x34, 0x41);
         java.awt.Color textMut = new java.awt.Color(0x7d, 0x8f, 0xa0);
         java.awt.Color amber   = new java.awt.Color(0xe3, 0xb3, 0x41);
-        java.awt.Color blue    = new java.awt.Color(0x58, 0xa6, 0xff);
         java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
         java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
         java.awt.BasicStroke stroke = new java.awt.BasicStroke(
                 1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
         java.awt.geom.Ellipse2D.Double dot = new java.awt.geom.Ellipse2D.Double(-5, -5, 10, 10);
-
-        // ── VAC por Mês ───────────────────────────────────────────────────
-        DefaultCategoryDataset vacDs = new DefaultCategoryDataset();
-        for (VacMensal v : vacs)
-            vacDs.addValue(v.getVac(), "VAC", FormatUtil.mesAno(v.getPeriodoMes(), v.getPeriodoAno()));
-
-        LocalDate hoje = LocalDate.now();
-        String mesAtual = FormatUtil.mesAno(hoje.getMonthValue(), hoje.getYear());
-        java.awt.Color hoje2   = new java.awt.Color(0x4c, 0xd1, 0x64);
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer vacRend =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) {
-                    return mesAtual.equals(vacDs.getColumnKey(col)) ? hoje2 : blue;
-                }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) {
-                    return mesAtual.equals(vacDs.getColumnKey(col)) ? hoje2 : blue;
-                }
-            };
-        vacRend.setDefaultLinesVisible(true); vacRend.setDefaultShapesVisible(true);
-        vacRend.setDefaultShapesFilled(true); vacRend.setUseFillPaint(true);
-        vacRend.setDefaultShape(dot); vacRend.setDefaultStroke(stroke);
-
-        org.jfree.chart.axis.CategoryAxis xV = new org.jfree.chart.axis.CategoryAxis(null);
-        xV.setTickLabelPaint(textMut); xV.setTickLabelFont(fontXs);
-        xV.setAxisLinePaint(border); xV.setTickMarkPaint(border);
-        org.jfree.chart.axis.NumberAxis yV = new org.jfree.chart.axis.NumberAxis("R$");
-        yV.setTickLabelPaint(textMut); yV.setTickLabelFont(fontXs);
-        yV.setAxisLinePaint(border); yV.setTickMarkPaint(border);
-        yV.setAutoRangeIncludesZero(false);
-
-        org.jfree.chart.plot.CategoryPlot vacPlot = new org.jfree.chart.plot.CategoryPlot(vacDs, xV, yV, vacRend);
-        vacPlot.setBackgroundPaint(bgCard); vacPlot.setOutlinePaint(border);
-        vacPlot.setRangeGridlinePaint(border); vacPlot.setDomainGridlinesVisible(false);
-
-        if (vacDs.getColumnKeys().contains(mesAtual)) {
-            org.jfree.chart.plot.CategoryMarker marcadorHoje =
-                    new org.jfree.chart.plot.CategoryMarker(mesAtual, new java.awt.Color(0x4c, 0xd1, 0x64, 40),
-                            new java.awt.BasicStroke(1f));
-            marcadorHoje.setLabel("Hoje");
-            marcadorHoje.setLabelFont(fontXs);
-            marcadorHoje.setLabelPaint(hoje2);
-            marcadorHoje.setLabelAnchor(org.jfree.chart.ui.RectangleAnchor.TOP);
-            marcadorHoje.setLabelTextAnchor(org.jfree.chart.ui.TextAnchor.TOP_CENTER);
-            vacPlot.addDomainMarker(marcadorHoje, org.jfree.chart.ui.Layer.BACKGROUND);
-        }
-
-        String vacTitle = (anoSelecionado != ANO_TODOS)
-                ? "VAC por Mês — " + anoSelecionado
-                : "VAC por Mês — Total";
-        JFreeChart vacChart = new JFreeChart(vacTitle, fontBold, vacPlot, false);
-        vacChart.setBackgroundPaint(bgCard); vacChart.setBorderVisible(false);
-        vacChart.getTitle().setPaint(textMut); vacChart.getTitle().setFont(fontBold);
-
-        SwingNode vacNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(vacChart); cp.setBackground(bgCard); vacNode.setContent(cp);
-        });
-        StackPane vacPane = new StackPane(vacNode); vacPane.setPrefSize(400, 220);
 
         // ── Dividendos por Período ────────────────────────────────────────
         Map<String, Double> divMap = new LinkedHashMap<>();
@@ -481,11 +424,12 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         });
         StackPane divPane = new StackPane(divNode); divPane.setPrefSize(400, 220);
 
-        VBox vacBox = new VBox(vacPane);
-        vacBox.getStyleClass().add("card"); vacBox.setPadding(Insets.EMPTY);
+        ValorCotaCard vacBox = new ValorCotaCard(vacRepo.findByInvestimento(inv.getId()),
+                anoSelecionado != ANO_TODOS ? anoSelecionado : null);
         HBox.setHgrow(vacBox, Priority.ALWAYS);
 
         VBox divBox = new VBox(divPane);
+        VBox.setVgrow(divPane, Priority.ALWAYS);
         divBox.getStyleClass().add("card"); divBox.setPadding(Insets.EMPTY);
         HBox.setHgrow(divBox, Priority.ALWAYS);
 

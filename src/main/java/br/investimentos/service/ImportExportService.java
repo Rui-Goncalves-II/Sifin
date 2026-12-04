@@ -250,6 +250,7 @@ public class ImportExportService {
         f[11] = String.valueOf(vac.getPeriodoAno());
         f[20] = String.valueOf(vac.getVac());
         f[21] = s(vac.getFonte());
+        f[COL_DIA] = String.valueOf(vac.getPeriodoDia());
         return csvLine(f);
     }
 
@@ -343,6 +344,7 @@ public class ImportExportService {
 
     private VacMensal parseVac(String[] row) {
         VacMensal v = new VacMensal();
+        v.setPeriodoDia(dia(row));
         v.setPeriodoMes(Integer.parseInt(row[10]));
         v.setPeriodoAno(Integer.parseInt(row[11]));
         v.setVac(Double.parseDouble(row[20]));

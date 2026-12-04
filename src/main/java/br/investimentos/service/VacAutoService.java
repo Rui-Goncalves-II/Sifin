@@ -40,6 +40,7 @@ public class VacAutoService {
                 if (precoOpt.isEmpty()) continue;
                 VacMensal vac = new VacMensal();
                 vac.setInvestimentoId(inv.getId());
+                vac.setPeriodoDia(hoje.getDayOfMonth());
                 vac.setPeriodoMes(hoje.getMonthValue());
                 vac.setPeriodoAno(hoje.getYear());
                 vac.setVac(precoOpt.get());

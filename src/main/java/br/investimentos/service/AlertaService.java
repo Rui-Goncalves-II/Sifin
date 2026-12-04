@@ -37,7 +37,7 @@ public class AlertaService {
         }
 
         for (Investimento inv : invRepo.findByTipo(TipoInvestimento.RENDA_VARIAVEL)) {
-            var vacOpt = vacRepo.find(inv.getId(), mes, ano);
+            var vacOpt = vacRepo.findUltimoDoMes(inv.getId(), mes, ano);
             // VAC de fonte API suprime o alerta
             if (vacOpt.isEmpty() || !"API".equals(vacOpt.get().getFonte())) {
                 if (vacOpt.isEmpty()) {

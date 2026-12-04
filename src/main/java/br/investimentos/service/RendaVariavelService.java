@@ -65,10 +65,10 @@ public class RendaVariavelService {
         List<AporteRv> aportes = aporteRepo.findByInvestimento(investimentoId);
         double qc = calcularQc(aportes);
 
-        Optional<VacMensal> atual = vacRepo.find(investimentoId, mesAtual, anoAtual);
+        Optional<VacMensal> atual = vacRepo.findUltimoDoMes(investimentoId, mesAtual, anoAtual);
         int mesAnt = mesAtual == 1 ? 12 : mesAtual - 1;
         int anoAnt = mesAtual == 1 ? anoAtual - 1 : anoAtual;
-        Optional<VacMensal> anterior = vacRepo.find(investimentoId, mesAnt, anoAnt);
+        Optional<VacMensal> anterior = vacRepo.findUltimoDoMes(investimentoId, mesAnt, anoAnt);
 
         double vacAtual = atual.map(VacMensal::getVac).orElse(0.0);
         double vacAnt = anterior.map(VacMensal::getVac).orElse(0.0);

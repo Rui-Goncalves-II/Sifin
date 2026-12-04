@@ -200,8 +200,8 @@ vac_vale = [
 ]
 
 c.executemany(
-    "INSERT INTO vac_mensal (investimento_id, periodo_mes, periodo_ano, vac, fonte) "
-    "VALUES (?,?,?,?,'MANUAL')",
+    "INSERT INTO vac_mensal (investimento_id, periodo_dia, periodo_mes, periodo_ano, vac, fonte) "
+    "VALUES (?,1,?,?,?,'MANUAL')",
     vac_hglg + vac_vale
 )
 

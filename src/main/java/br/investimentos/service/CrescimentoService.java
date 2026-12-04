@@ -114,9 +114,7 @@ public final class CrescimentoService {
         VacMensal ultimo = null;
         for (VacMensal v : vacs) {
             if (v.getPeriodoAno() > anoAte) continue;
-            if (ultimo == null || v.getPeriodoAno() > ultimo.getPeriodoAno()
-                    || (v.getPeriodoAno() == ultimo.getPeriodoAno() && v.getPeriodoMes() > ultimo.getPeriodoMes()))
-                ultimo = v;
+            if (ultimo == null || v.getData().isAfter(ultimo.getData())) ultimo = v;
         }
         return Optional.ofNullable(ultimo).map(VacMensal::getVac);
     }

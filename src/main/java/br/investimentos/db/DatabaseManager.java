@@ -63,6 +63,7 @@ public class DatabaseManager {
         }
         migrateGastosPeriodoNullable();
         migrateVtaMensalPeriodoDia();
+        migrateVacMensalPeriodoDia();
         normalizarPeriodoDia();
     }
 
@@ -136,6 +137,71 @@ public class DatabaseManager {
             }
         } catch (Exception e) {
             throw new RuntimeException("Migration failed: vta_mensal periodo_dia", e);
+        }
+    }
+
+    /**
+     * VAC passa a ter dia. Registros existentes viram dia 1; o mais recente de cada ativo
+     * recebe o dia de hoje (limitado ao último dia daquele mês). Roda uma única vez.
+     */
+    private void migrateVacMensalPeriodoDia() {
+        try (Connection conn = DriverManager.getConnection(url);
+             Statement st = conn.createStatement()) {
+            try (java.sql.ResultSet rs = st.executeQuery("PRAGMA table_info(vac_mensal)")) {
+                while (rs.next()) {
+                    if ("periodo_dia".equals(rs.getString("name"))) return;
+                }
+            }
+
+            conn.setAutoCommit(false);
+            try {
+                st.execute("ALTER TABLE vac_mensal RENAME TO vac_mensal_old");
+                st.execute(
+                    "CREATE TABLE vac_mensal (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "investimento_id INTEGER NOT NULL REFERENCES investimentos(id) ON DELETE RESTRICT, " +
+                    "periodo_dia INTEGER NOT NULL DEFAULT 1, " +
+                    "periodo_mes INTEGER NOT NULL, " +
+                    "periodo_ano INTEGER NOT NULL, " +
+                    "vac REAL NOT NULL, " +
+                    "fonte TEXT DEFAULT 'MANUAL', " +
+                    "criado_em TEXT DEFAULT (datetime('now','localtime')), " +
+                    "atualizado_em TEXT DEFAULT (datetime('now','localtime')), " +
+                    "UNIQUE (investimento_id, periodo_dia, periodo_mes, periodo_ano)" +
+                    ")"
+                );
+                st.execute(
+                    "INSERT INTO vac_mensal (id,investimento_id,periodo_dia,periodo_mes,periodo_ano,vac,fonte,criado_em,atualizado_em) " +
+                    "SELECT id,investimento_id,1,periodo_mes,periodo_ano,vac,fonte,criado_em,atualizado_em FROM vac_mensal_old"
+                );
+                st.execute("DROP TABLE vac_mensal_old");
+
+                int diaHoje = java.time.LocalDate.now().getDayOfMonth();
+                java.util.List<int[]> ultimos = new java.util.ArrayList<>();
+                try (java.sql.ResultSet rs = st.executeQuery(
+                        "SELECT v.id, v.periodo_mes, v.periodo_ano FROM vac_mensal v " +
+                        "WHERE v.id = (SELECT id FROM vac_mensal w WHERE w.investimento_id = v.investimento_id " +
+                        "ORDER BY w.periodo_ano DESC, w.periodo_mes DESC LIMIT 1)")) {
+                    while (rs.next()) ultimos.add(new int[]{rs.getInt(1), rs.getInt(2), rs.getInt(3)});
+                }
+                try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE vac_mensal SET periodo_dia=? WHERE id=?")) {
+                    for (int[] u : ultimos) {
+                        int maxDia = java.time.YearMonth.of(u[2], u[1]).lengthOfMonth();
+                        ps.setInt(1, Math.min(diaHoje, maxDia));
+                        ps.setInt(2, u[0]);
+                        ps.executeUpdate();
+                    }
+                }
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Migration failed: vac_mensal periodo_dia", e);
         }
     }
 

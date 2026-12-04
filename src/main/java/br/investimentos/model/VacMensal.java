@@ -3,6 +3,7 @@ package br.investimentos.model;
 public class VacMensal {
     private int id;
     private int investimentoId;
+    private int periodoDia = 1;
     private int periodoMes;
     private int periodoAno;
     private double vac;
@@ -14,6 +15,13 @@ public class VacMensal {
     public void setId(int id) { this.id = id; }
     public int getInvestimentoId() { return investimentoId; }
     public void setInvestimentoId(int investimentoId) { this.investimentoId = investimentoId; }
+    public int getPeriodoDia() { return periodoDia; }
+    public void setPeriodoDia(int periodoDia) { this.periodoDia = periodoDia; }
+    /** Data do registro (dia limitado ao tamanho do mês). */
+    public java.time.LocalDate getData() {
+        java.time.YearMonth ym = java.time.YearMonth.of(periodoAno, periodoMes);
+        return ym.atDay(Math.max(1, Math.min(periodoDia, ym.lengthOfMonth())));
+    }
     public int getPeriodoMes() { return periodoMes; }
     public void setPeriodoMes(int periodoMes) { this.periodoMes = periodoMes; }
     public int getPeriodoAno() { return periodoAno; }

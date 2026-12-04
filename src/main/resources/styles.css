@@ -185,6 +185,8 @@
 .pill-usd.active { -fx-background-color: #2d2510; -fx-text-fill: #e3b341; -fx-border-color: #e3b341; }
 .pill-chart { -fx-font-size: 13px; -fx-padding: 3 12; }
 .pill-chart:selected { -fx-background-color: #251c38; -fx-text-fill: #bc8cff; -fx-border-color: #bc8cff; }
+.pill-range { -fx-font-size: 12px; -fx-padding: 2 10; }
+.pill-range:selected { -fx-background-color: #1c2c40; -fx-text-fill: #58a6ff; -fx-border-color: #58a6ff; }
 
 /* ── USD badge ────────────────────────────────────────────────────── */
 .usd-badge {

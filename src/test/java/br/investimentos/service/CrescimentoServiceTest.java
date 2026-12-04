@@ -83,6 +83,16 @@ class CrescimentoServiceTest {
     }
 
     @Test
+    void rv_variosVacsNoMes_usaODiaMaisRecente() {
+        List<AporteRv> ops = List.of(rv(TipoOperacaoRv.COMPRA, 2025, 10, 1_000));
+        List<VacMensal> vacs = List.of(vac(2025, 3, 20, 130), vac(2025, 3, 1, 120), vac(2025, 3, 5, 125));
+
+        Crescimento c = CrescimentoService.rendaVariavel(ops, vacs, 2025);
+
+        assertEquals(10 * 130, c.valorAtual(), 1e-9);
+    }
+
+    @Test
     void rv_semVac_semPct() {
         Crescimento c = CrescimentoService.rendaVariavel(
                 List.of(rv(TipoOperacaoRv.COMPRA, 2025, 10, 1_000)), List.of(), 2025);
@@ -136,7 +146,12 @@ class CrescimentoServiceTest {
     }
 
     private static VacMensal vac(int ano, int mes, double valor) {
+        return vac(ano, mes, 1, valor);
+    }
+
+    private static VacMensal vac(int ano, int mes, int dia, double valor) {
         VacMensal v = new VacMensal();
+        v.setPeriodoDia(dia);
         v.setPeriodoAno(ano);
         v.setPeriodoMes(mes);
         v.setVac(valor);
