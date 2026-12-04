@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sifin: estilos para os gráficos de pontos</title>
+<style>
+:root{
+  --bg:#0d1117; --card:#161b22; --hover:#1c2230; --border:#2a3441;
+  --text:#e6edf3; --muted:#7d8fa0; --green:#3fb950; --amber:#e3b341;
+  --red:#f85149; --blue:#58a6ff; --purple:#bc8cff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.5 "Segoe UI","Helvetica Neue",Arial,sans-serif}
+header{max-width:1280px;margin:0 auto;padding:36px 32px 18px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.015em;margin:0 0 6px}
+header p{margin:0;color:var(--muted);max-width:70ch}
+
+.controles{position:sticky;top:0;z-index:10;background:rgba(13,17,23,.94);
+  backdrop-filter:blur(6px);border-block:1px solid var(--border)}
+.controles-in{max-width:1280px;margin:0 auto;padding:12px 32px;
+  display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+.grupo{display:flex;align-items:center;gap:10px}
+.grupo>.rot{color:var(--muted);font-size:13px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:2px}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;border-radius:6px;font-size:13px;color:var(--muted)}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--hover);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+input[type=range]{accent-color:var(--blue);width:110px}
+.num{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.2ch}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.escolhas{max-width:1280px;margin:0 auto;padding:0 32px 10px;display:flex;gap:12px;align-items:center;
+  font-size:13px;color:var(--muted);flex-wrap:wrap}
+.escolhas b{color:var(--text);font-weight:600}
+.btn{all:unset;cursor:pointer;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);color:var(--text);background:var(--card)}
+.btn:hover{background:var(--hover)}
+
+main{max-width:1280px;margin:0 auto;padding:22px 32px 72px;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:14px 16px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card.escolhido{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+.topo{display:flex;align-items:flex-start;gap:12px}
+.topo h2{font-size:15px;font-weight:600;margin:0}
+.topo p{margin:2px 0 0;color:var(--muted);font-size:13px;max-width:56ch}
+.topo .btn{margin-left:auto;flex:none}
+.card.escolhido .usar{border-color:var(--green);color:var(--green)}
+.grafico{position:relative}
+.grafico svg{display:block;width:100%;height:auto;overflow:visible}
+.dica{position:absolute;pointer-events:none;background:#0d1117f0;border:1px solid var(--border);
+  border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;transform:translate(-50%,-115%);
+  opacity:0;transition:opacity .08s}
+.dica .v{font-weight:600;font-variant-numeric:tabular-nums}
+.dica .d{color:var(--muted);margin-right:6px}
+code{font:12px/1.45 "JetBrains Mono",ui-monospace,Consolas,monospace;color:#9fb0c0;
+  border-top:1px dashed var(--border);padding-top:8px;display:block}
+
+.serie.anim{stroke-dasharray:1;animation:desenha .9s cubic-bezier(.3,.7,.2,1) both}
+@keyframes desenha{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.serie.anim{animation:none;stroke-dasharray:none}}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;padding:18px 16px 56px}
+  header,.controles-in,.escolhas{padding-inline:16px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Estilos para os gráficos de pontos</h1>
+  <p>Escolha o gráfico, ajuste ponto, linha e quantidade de dados e compare os sete estilos no fundo real do app.
+     Marque um estilo por gráfico; cada cartão mostra como reproduzi-lo no JFreeChart.</p>
+</header>
+
+<div class="controles">
+  <div class="controles-in">
+    <div class="grupo"><span class="rot">Gráfico</span>
+      <div class="seg" id="segKind">
+        <button data-v="vac">Valor da cota</button>
+        <button data-v="div">Dividendos</button>
+        <button data-v="mensal">Rendimento mensal</button>
+        <button data-v="acum">Rendimento acumulado</button>
+      </div>
+    </div>
+    <div class="grupo"><span class="rot">Pontos</span>
+      <div class="seg" id="segN">
+        <button data-v="12">12</button><button data-v="60">60</button><button data-v="250">250</button>
+      </div>
+    </div>
+    <div class="grupo"><span class="rot">Cenário</span>
+      <div class="seg" id="segCen">
+        <button data-v="alta">Alta</button><button data-v="queda">Queda</button>
+      </div>
+    </div>
+    <label class="grupo"><span class="rot">Ponto</span>
+      <input type="range" id="rPonto" min="1.5" max="7" step="0.5"><span class="num" id="vPonto"></span></label>
+    <label class="grupo"><span class="rot">Linha</span>
+      <input type="range" id="rLinha" min="0.8" max="3.5" step="0.1"><span class="num" id="vLinha"></span></label>
+  </div>
+  <div class="escolhas" id="escolhas"></div>
+</div>
+
+<main id="galeria"></main>
+
+<script>
+"use strict";
+const C = {bg:'#0d1117',card:'#161b22',border:'#2a3441',text:'#e6edf3',muted:'#7d8fa0',
+  green:'#3fb950',amber:'#e3b341',red:'#f85149',blue:'#58a6ff',purple:'#bc8cff'};
+const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const HOJE = new Date(2026, 11, 4);
+const W = 560, H = 250;
+const f = v => (+v).toFixed(1);
+
+const KINDS = {
+  vac:   {nome:'Valor da cota',        cor:C.blue,   zero:false, sinal:false, diario:true},
+  div:   {nome:'Dividendos',           cor:C.amber,  zero:true,  sinal:false},
+  mensal:{nome:'Rendimento mensal',    cor:C.green,  zero:true,  sinal:true},
+  acum:  {nome:'Rendimento acumulado', cor:C.purple, zero:true,  sinal:false},
+};
+
+// localStorage pode lançar exceção (Chrome bloqueando dados de sites em file://) ou conter lixo.
+function lerSalvo(){
+  try {
+    const s = JSON.parse(localStorage.getItem('sifin-graficos') || '{}');
+    const ok = {};
+    if (s.kind in KINDS) ok.kind = s.kind;
+    if ([12,60,250].includes(s.n)) ok.n = s.n;
+    if (s.cen === 'alta' || s.cen === 'queda') ok.cen = s.cen;
+    if (s.r >= 1.5 && s.r <= 7) ok.r = s.r;
+    if (s.w >= 0.8 && s.w <= 3.5) ok.w = s.w;
+    if (s.picks && typeof s.picks === 'object') ok.picks = s.picks;
+    return ok;
+  } catch { return {}; }
+}
+const state = Object.assign({kind:'vac', n:60, cen:'alta', r:3.5, w:1.6, picks:{}}, lerSalvo());
+const persistir = () => { try { localStorage.setItem('sifin-graficos', JSON.stringify(state)); } catch {} };
+
+// ── Dados fictícios ────────────────────────────────────────────────
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const gauss = r => Math.sqrt(-2*Math.log(r()||1e-9))*Math.cos(2*Math.PI*r());
+const mesLbl = (m,a,curto) => MESES[m] + '/' + (curto ? String(a).slice(2) : a);
+
+function mesesAte(n, pular, r){
+  const out = []; let m = HOJE.getMonth(), a = HOJE.getFullYear();
+  while (out.length < n){
+    if (!(pular && r() < pular)) out.push([m,a]);
+    if (--m < 0){ m = 11; a--; }
+  }
+  return out.reverse();
+}
+
+function gerar(kind, n, cen){
+  const s = cen === 'alta' ? 1 : -1;
+  const r = rng(n*31 + (s>0?7:11) + kind.length*101);
+  if (kind === 'vac'){
+    let v = s > 0 ? 10.6 : 11.8; const out = [];
+    const sd = 0.42/Math.sqrt(n), drift = s*0.95/n;
+    for (let i=0;i<n;i++){
+      const d = new Date(HOJE); d.setDate(d.getDate()-(n-1-i));
+      v = Math.max(1, v + drift + gauss(r)*sd);
+      const dd = String(d.getDate()).padStart(2,'0'), mm = String(d.getMonth()+1).padStart(2,'0');
+      out.push({y:+v.toFixed(2), tip:`${dd}/${mm}/${d.getFullYear()}`,
+        eixo: n > 150 ? mesLbl(d.getMonth(), d.getFullYear(), true) : `${dd}/${mm}`});
+    }
+    return out;
+  }
+  if (kind === 'div'){
+    return mesesAte(n, .28, r).map(([m,a],i) => {
+      const y = Math.max(8, 45 + s*24*(i/n - .5) + gauss(r)*11);
+      return {y:+y.toFixed(2), tip:mesLbl(m,a), eixo:mesLbl(m,a,true)};
+    });
+  }
+  const rm = rng(n*17 + (s>0?3:5));
+  let acc = 0;
+  return mesesAte(n, 0, rm).map(([m,a]) => {
+    const y = Math.max(-300, Math.min(600, (s>0?150:-90) + gauss(rm)*210));
+    acc += y;
+    return {y:+(kind==='acum'?acc:y).toFixed(2), tip:mesLbl(m,a), eixo:mesLbl(m,a,true)};
+  });
+}
+
+// ── Escalas ────────────────────────────────────────────────────────
+function niceTicks(min, max, count){
+  const step0 = (max-min || 1)/count, mag = 10**Math.floor(Math.log10(step0)), e = step0/mag;
+  const step = (e>=7.5?10:e>=3.5?5:e>=1.5?2:1)*mag, t = [];
+  for (let v=Math.ceil(min/step)*step; v<=max+step*1e-6; v+=step) t.push(+v.toFixed(10));
+  t.step = step; return t;
+}
+function fmtEixo(v, step){
+  const dec = step < 1 ? 2 : 0;
+  return v.toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+}
+function dominio(d, k){
+  const ys = d.map(p=>p.y);
+  let mn = Math.min(...ys), mx = Math.max(...ys);
+  if (k.zero){ mn = Math.min(mn,0); mx = Math.max(mx,0); }
+  const pad = (mx-mn || Math.abs(mx) || 1)*0.08;
+  if (!(k.zero && mn === 0)) mn -= pad;
+  mx += pad;
+  return [mn, mx];
+}
+function layout(d, k, m, nTicks=4){
+  const [mn,mx] = dominio(d,k), L=m.l, R=W-m.r, T=m.t, B=H-m.b, n=d.length, inset=6;
+  const x = i => n===1 ? (L+R)/2 : L+inset + i*(R-L-2*inset)/(n-1);
+  const y = v => B - (v-mn)/(mx-mn)*(B-T);
+  return {L,R,T,B,x,y,mn,mx,ticks:niceTicks(mn,mx,nTicks),n};
+}
+const corDe = (k, v) => k.sinal ? (v>=0?C.green:C.red) : (v<0 && k.zero ? C.red : k.cor);
+const linha = P => 'M' + P.map(p=>f(p[0])+','+f(p[1])).join('L');
+function suave(P){
+  if (P.length < 3) return linha(P);
+  let s = `M${f(P[0][0])},${f(P[0][1])}`;
+  for (let i=0;i<P.length-1;i++){
+    const p0=P[i-1]||P[i], p1=P[i], p2=P[i+1], p3=P[i+2]||p2;
+    s += `C${f(p1[0]+(p2[0]-p0[0])/6)},${f(p1[1]+(p2[1]-p0[1])/6)} ${f(p2[0]-(p3[0]-p1[0])/6)},${f(p2[1]-(p3[1]-p1[1])/6)} ${f(p2[0])},${f(p2[1])}`;
+  }
+  return s;
+}
+const pts = (d, l) => d.map((p,i)=>[l.x(i), l.y(p.y)]);
+const txt = (x,y,s,o={}) => `<text x="${f(x)}" y="${f(y)}" fill="${o.cor||C.muted}" font-size="${o.fs||10.5}" text-anchor="${o.anc||'start'}" ${o.peso?`font-weight="${o.peso}"`:''} font-family="Segoe UI,Helvetica Neue,Arial,sans-serif">${s}</text>`;
+const serie = (dPath, cor, w, extra='') =>
+  `<path class="serie" pathLength="1" d="${dPath}" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+
+function gradeH(l, o={}){
+  return l.ticks.map(t => {
+    const yy = l.y(t);
+    const ln = `<line x1="${l.L}" x2="${l.R}" y1="${f(yy)}" y2="${f(yy)}" stroke="${o.cor||C.border}" stroke-opacity="${o.op??1}" ${o.dash?`stroke-dasharray="${o.dash}"`:''}/>`;
+    const lb = o.direita ? txt(l.R+8, yy+3.5, fmtEixo(t,l.ticks.step)) : txt(l.L-8, yy+3.5, fmtEixo(t,l.ticks.step), {anc:'end'});
+    return ln + lb;
+  }).join('');
+}
+function rotulosX(d, l){
+  const n = d.length, idx = [...new Set([0,1,2,3,4].map(j=>Math.round(j*(n-1)/4)))];
+  return idx.map((i,j) => txt(l.x(i), l.B+17, d[i].eixo,
+    {anc: n===1 ? 'middle' : j===0 ? 'start' : j===idx.length-1 ? 'end' : 'middle'})).join('');
+}
+function linhaZero(l, op=.7){
+  const y0 = l.y(0);
+  return (y0 >= l.T && y0 <= l.B) ? `<line x1="${l.L}" x2="${l.R}" y1="${f(y0)}" y2="${f(y0)}" stroke="${C.muted}" stroke-opacity="${op}"/>` : '';
+}
+function clipSinal(uid, l){
+  const y0 = Math.max(l.T, Math.min(l.B, l.y(0)));
+  return `<clipPath id="${uid}-pos"><rect x="0" y="0" width="${W}" height="${f(y0)}"/></clipPath>
+          <clipPath id="${uid}-neg"><rect x="0" y="${f(y0)}" width="${W}" height="${f(H-y0)}"/></clipPath>`;
+}
+
+// ── Variações ──────────────────────────────────────────────────────
+const VARIACOES = [
+{
+  id:'atual', nome:'Atual', desc:'O que o app desenha hoje: plot com contorno, bolinha sólida, eixo “R$”. Fica aqui como referência.',
+  jfree:'XYLineAndShapeRenderer(true,true) · Ellipse2D 7–10 px · plot.setOutlinePaint(border)',
+  m:{l:62,r:14,t:12,b:28},
+  render({d,k,l,s}){
+    const P = pts(d,l);
+    let o = `<rect x="${l.L}" y="${l.T}" width="${l.R-l.L}" height="${l.B-l.T}" fill="${C.card}" stroke="${C.border}"/>`;
+    o += gradeH(l) + rotulosX(d,l);
+    o += `<text transform="translate(16 ${(l.T+l.B)/2}) rotate(-90)" fill="${C.muted}" font-size="10.5" text-anchor="middle">R$</text>`;
+    if (k.zero) o += linhaZero(l, .9);
+    o += serie(linha(P), k.sinal ? C.muted : k.cor, s.w);
+    if (d.length <= 120) o += P.map((p,i)=>`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${s.r+1.5}" fill="${corDe(k,d[i].y)}"/>`).join('');
+    return o;
+  }
+},
+{
+  id:'area', nome:'Área em gradiente', desc:'Linha contínua sobre um degradê que some no fundo. Sem bolinhas; só o último valor ganha um anel com halo.',
+  jfree:'XYAreaRenderer(AREA) + GradientPaint(cor α .32 → α 0) · segundo renderer só linha · último ponto: XYShapeAnnotation',
+  m:{l:52,r:20,t:16,b:28},
+  render({d,k,l,s,uid}){
+    const P = pts(d,l), base = k.zero ? l.y(0) : l.B, ult = P[P.length-1];
+    const area = linha(P) + `L${f(ult[0])},${f(base)}L${f(P[0][0])},${f(base)}Z`;
+    let defs = `<linearGradient id="${uid}-g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${l.T}" y2="${f(base)}">
+      <stop offset="0" stop-color="${k.sinal?C.green:k.cor}" stop-opacity=".34"/><stop offset="1" stop-color="${k.sinal?C.green:k.cor}" stop-opacity="0"/></linearGradient>`;
+    let o = gradeH(l,{op:.55}) + rotulosX(d,l);
+    if (k.sinal || (k.zero && l.mn < 0)){
+      defs += clipSinal(uid,l) + `<linearGradient id="${uid}-gn" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${f(base)}" y2="${l.B}">
+        <stop offset="0" stop-color="${C.red}" stop-opacity="0"/><stop offset="1" stop-color="${C.red}" stop-opacity=".34"/></linearGradient>`;
+      const cp = k.sinal ? C.green : k.cor;
+      o += `<path d="${area}" fill="url(#${uid}-g)" clip-path="url(#${uid}-pos)"/><path d="${area}" fill="url(#${uid}-gn)" clip-path="url(#${uid}-neg)"/>`;
+      o += linhaZero(l,.5);
+      o += `<g clip-path="url(#${uid}-pos)">${serie(linha(P), cp, s.w+.4)}</g><g clip-path="url(#${uid}-neg)">${serie(linha(P), C.red, s.w+.4)}</g>`;
+    } else {
+      o += `<path d="${area}" fill="url(#${uid}-g)"/>` + serie(linha(P), k.cor, s.w+.4);
+    }
+    const cu = corDe(k, d[d.length-1].y);
+    o += `<circle cx="${f(ult[0])}" cy="${f(ult[1])}" r="${s.r+6}" fill="${cu}" fill-opacity=".18"/>
+          <circle cx="${f(ult[0])}" cy="${f(ult[1])}" r="${s.r+1}" fill="${C.card}" stroke="${cu}" stroke-width="2.2"/>`;
+    return `<defs>${defs}</defs>` + o;
+  }
+},
+{
+  id:'anel', nome:'Anéis e curva suave', desc:'Curva suavizada e pontos ocos, com o miolo na cor do card. Com muitos pontos os anéis somem e fica só a curva.',
+  jfree:'XYSplineRenderer(8) · setUseFillPaint(true), fill = bgCard · setDrawOutlines(true), outlineStroke 1.8',
+  m:{l:52,r:16,t:14,b:28},
+  render({d,k,l,s}){
+    const P = pts(d,l);
+    let o = gradeH(l,{dash:'2 4',op:.9}) + rotulosX(d,l);
+    if (k.zero) o += linhaZero(l,.55);
+    o += serie(suave(P), k.sinal ? C.muted : k.cor, s.w, k.sinal ? 'stroke-opacity=".7"' : '');
+    const mostrar = d.length <= 120;
+    o += P.map((p,i)=> (mostrar || i===P.length-1)
+      ? `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${s.r+.5}" fill="${C.card}" stroke="${corDe(k,d[i].y)}" stroke-width="1.8"/>` : '').join('');
+    return o;
+  }
+},
+{
+  id:'hastes', nome:'Hastes', desc:'Cada valor é uma haste com ponto na ponta, sem linha ligando. No VAC as hastes partem do valor inicial: verde acima, vermelho abaixo.',
+  jfree:'XYBarRenderer fino (setMargin .85, setBase(0 ou VAC inicial)) + XYLineAndShapeRenderer(false,true) no mesmo dataset',
+  m:{l:52,r:16,t:14,b:28},
+  render({d,k,l,s}){
+    const P = pts(d,l), ref = k.zero ? 0 : d[0].y, y0 = l.y(ref), denso = d.length > 120;
+    let o = gradeH(l,{op:.45}) + rotulosX(d,l);
+    o += `<line x1="${l.L}" x2="${l.R}" y1="${f(y0)}" y2="${f(y0)}" stroke="${C.muted}" stroke-opacity=".6" ${k.zero?'':'stroke-dasharray="4 4"'}/>`;
+    if (!k.zero) o += txt(l.R, y0-5, 'início ' + fmtEixo(ref,.01), {anc:'end', fs:10});
+    const cor = v => k.zero ? corDe(k,v) : (v>=ref ? C.green : C.red);
+    o += P.map((p,i)=>`<line x1="${f(p[0])}" x2="${f(p[0])}" y1="${f(y0)}" y2="${f(p[1])}" stroke="${cor(d[i].y)}" stroke-opacity="${denso?.75:.5}" stroke-width="${denso?1:Math.max(1,s.w)}"/>`).join('');
+    o += P.map((p,i)=>`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${denso?1.4:s.r}" fill="${cor(d[i].y)}"/>`).join('');
+    return o;
+  }
+},
+{
+  id:'degrau', nome:'Degraus', desc:'O valor fica parado até o próximo registro, sem inclinação inventada entre dois pontos. Um preenchimento leve marca o volume.',
+  jfree:'XYStepRenderer (stepPoint 0) + XYStepAreaRenderer com setAlpha(.08) · shapes pequenos no início de cada degrau',
+  m:{l:52,r:16,t:14,b:28},
+  render({d,k,l,s,uid}){
+    const P = pts(d,l), base = k.zero ? l.y(0) : l.B;
+    let st = `M${f(P[0][0])},${f(P[0][1])}`;
+    for (let i=1;i<P.length;i++) st += `H${f(P[i][0])}V${f(P[i][1])}`;
+    const area = st + `V${f(base)}H${f(P[0][0])}Z`;
+    let o = gradeH(l,{op:.5}) + rotulosX(d,l);
+    const cp = k.sinal ? C.green : k.cor;
+    if (k.sinal || (k.zero && l.mn < 0)){
+      o = `<defs>${clipSinal(uid,l)}</defs>` + o;
+      o += `<path d="${area}" fill="${cp}" fill-opacity=".09" clip-path="url(#${uid}-pos)"/><path d="${area}" fill="${C.red}" fill-opacity=".09" clip-path="url(#${uid}-neg)"/>`;
+      o += linhaZero(l,.55);
+      o += `<g clip-path="url(#${uid}-pos)">${serie(st, cp, s.w)}</g><g clip-path="url(#${uid}-neg)">${serie(st, C.red, s.w)}</g>`;
+    } else {
+      o += `<path d="${area}" fill="${cp}" fill-opacity=".09"/>` + serie(st, cp, s.w);
+    }
+    if (d.length <= 120) o += P.map((p,i)=>`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${Math.max(1.5,s.r-.8)}" fill="${corDe(k,d[i].y)}"/>`).join('');
+    return o;
+  }
+},
+{
+  id:'minimal', nome:'Minimalista', desc:'Sem contorno e sem eixo Y. Três linhas de grade com a escala à direita, máximo e mínimo anotados e o valor atual escrito na ponta.',
+  jfree:'setOutlineVisible(false) · eixos setAxisLineVisible(false), RangeAxisLocation.BOTTOM_OR_RIGHT · grade tracejada · XYTextAnnotation p/ máx, mín e último',
+  m:{l:14,r:64,t:26,b:26}, ticks:3,
+  render({d,k,l,s}){
+    const P = pts(d,l), ys = d.map(p=>p.y);
+    const iMax = ys.indexOf(Math.max(...ys)), iMin = ys.indexOf(Math.min(...ys)), u = P.length-1;
+    let o = gradeH(l,{dash:'1 5',op:1,direita:true,cor:'#3a4757'}) + rotulosX(d,l);
+    if (k.zero) o += linhaZero(l,.45);
+    o += serie(linha(P), k.sinal ? '#5d6d7e' : k.cor, s.w);
+    if (k.sinal && d.length <= 120) o += P.map((p,i)=>`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${Math.max(1.6,s.r-1)}" fill="${corDe(k,d[i].y)}"/>`).join('');
+    const marca = (i, acima, rot) => {
+      const [x,y] = P[i], anc = x < l.L+50 ? 'start' : x > l.R-50 ? 'end' : 'middle';
+      return `<circle cx="${f(x)}" cy="${f(y)}" r="2.6" fill="${C.bg}" stroke="${C.text}" stroke-width="1.2"/>` +
+        txt(x, acima ? y-8 : y+15, `${rot} ${fmtEixo(d[i].y, Math.abs(d[i].y)<100?.01:1)}`, {anc, fs:10, cor:'#a9b6c3'});
+    };
+    if (iMax !== u) o += marca(iMax, true, 'máx');
+    if (iMin !== u && iMin !== iMax) o += marca(iMin, false, 'mín');
+    const [xu,yu] = P[u], cu = corDe(k,d[u].y);
+    o += `<circle cx="${f(xu)}" cy="${f(yu)}" r="${s.r+.5}" fill="${cu}"/>`;
+    const lbl = BRL.format(d[u].y), wl = lbl.length*6.4+14;
+    const py = yu - 30 < 2 ? yu + 10 : yu - 30;   // acima do ponto; abaixo se não couber
+    o += `<rect x="${f(xu-wl+8)}" y="${f(py)}" width="${f(wl)}" height="20" rx="4" fill="${cu}"/>` +
+         txt(xu+1, py+14, lbl, {cor:C.bg, fs:11, peso:600, anc:'end'});
+    return o;
+  }
+},
+{
+  id:'banda', nome:'Faixa de oscilação', desc:'Uma faixa sombreada mostra o mínimo e o máximo recentes em volta da linha. Só máxima, mínima e último valor ganham ponto.',
+  jfree:'DeviationRenderer(true,false) + YIntervalSeriesCollection (mín/máx em janela móvel) · setAlpha(.14f) · extremos via XYShapeAnnotation',
+  m:{l:52,r:16,t:14,b:28},
+  render({d,k,l,s}){
+    const P = pts(d,l), n = d.length, j = Math.max(1, Math.round(n/14)), ys = d.map(p=>p.y);
+    const lo = [], hi = [];
+    for (let i=0;i<n;i++){ const w = ys.slice(Math.max(0,i-j), Math.min(n,i+j+1)); lo.push(Math.min(...w)); hi.push(Math.max(...w)); }
+    const cb = k.sinal ? C.green : k.cor;
+    const top = hi.map((v,i)=>[l.x(i),l.y(v)]), bot = lo.map((v,i)=>[l.x(i),l.y(v)]).reverse();
+    let o = gradeH(l,{op:.45}) + rotulosX(d,l);
+    if (k.zero) o += linhaZero(l,.5);
+    o += `<path d="${suave(top)}L${suave(bot).slice(1)}Z" fill="${cb}" fill-opacity=".14"/>`;
+    o += serie(linha(P), cb, s.w);
+    const iMax = ys.indexOf(Math.max(...ys)), iMin = ys.indexOf(Math.min(...ys));
+    o += `<circle cx="${f(P[iMax][0])}" cy="${f(P[iMax][1])}" r="${s.r}" fill="${C.green}"/>`;
+    o += `<circle cx="${f(P[iMin][0])}" cy="${f(P[iMin][1])}" r="${s.r}" fill="${C.red}"/>`;
+    const u = P[n-1];
+    o += `<circle cx="${f(u[0])}" cy="${f(u[1])}" r="${s.r+1}" fill="${C.card}" stroke="${cb}" stroke-width="2"/>`;
+    return o;
+  }
+},
+];
+
+// ── Montagem ───────────────────────────────────────────────────────
+const galeria = document.getElementById('galeria');
+const cartoes = {};
+
+VARIACOES.forEach(v => {
+  const el = document.createElement('section');
+  el.className = 'card';
+  el.innerHTML = `
+    <div class="topo"><div><h2>${v.nome}</h2><p>${v.desc}</p></div>
+      <button class="btn usar" aria-pressed="false">Usar neste gráfico</button></div>
+    <div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${v.nome}"></svg><div class="dica"></div></div>
+    <code>${v.jfree}</code>`;
+  galeria.appendChild(el);
+  const svg = el.querySelector('svg'), dica = el.querySelector('.dica');
+  el.querySelector('.usar').addEventListener('click', () => {
+    state.picks[state.kind] = state.picks[state.kind] === v.id ? undefined : v.id;
+    persistir(); atualizarEscolhas();
+  });
+  cartoes[v.id] = {el, svg, dica};
+  ligarHover(v.id);
+});
+
+function ligarHover(id){
+  const c = cartoes[id];
+  c.svg.addEventListener('mousemove', e => {
+    if (!c.l) return;
+    const rc = c.svg.getBoundingClientRect(), sx = W/rc.width;
+    const mx = (e.clientX - rc.left)*sx, l = c.l, n = c.d.length;
+    if (mx < l.L-10 || mx > l.R+10){ esconder(c); return; }
+    let i = n===1 ? 0 : Math.round((mx - l.x(0)) / (l.x(n-1)-l.x(0)) * (n-1));
+    i = Math.max(0, Math.min(n-1, i));
+    const p = c.d[i], x = l.x(i), y = l.y(p.y), cor = corDe(KINDS[state.kind], p.y);
+    c.hov.innerHTML = `<line x1="${f(x)}" x2="${f(x)}" y1="${l.T}" y2="${l.B}" stroke="${C.muted}" stroke-opacity=".45" stroke-dasharray="3 3"/>
+      <circle cx="${f(x)}" cy="${f(y)}" r="${state.r+3}" fill="${cor}" fill-opacity=".22"/>
+      <circle cx="${f(x)}" cy="${f(y)}" r="${state.r}" fill="${cor}" stroke="${C.card}" stroke-width="1.5"/>`;
+    const val = KINDS[state.kind].sinal && p.y > 0 ? '+' + BRL.format(p.y) : BRL.format(p.y);
+    c.dica.innerHTML = `<span class="d">${p.tip}</span><span class="v" style="color:${cor}">${val}</span>`;
+    c.dica.style.left = (x/sx) + 'px'; c.dica.style.top = (y/sx) + 'px'; c.dica.style.opacity = 1;
+  });
+  c.svg.addEventListener('mouseleave', () => esconder(c));
+}
+function esconder(c){ c.dica.style.opacity = 0; if (c.hov) c.hov.innerHTML = ''; }
+
+function desenhar(animar){
+  const k = KINDS[state.kind], d = gerar(state.kind, state.n, state.cen);
+  VARIACOES.forEach(v => {
+    const c = cartoes[v.id], l = layout(d, k, v.m, v.ticks || 4);
+    c.d = d; c.l = l;
+    c.svg.innerHTML = v.render({d, k, l, s:state, uid:'u-'+v.id}) + '<g class="hov"></g>';
+    c.hov = c.svg.querySelector('.hov');
+    if (animar) c.svg.querySelectorAll('.serie').forEach(p => p.classList.add('anim'));
+  });
+  atualizarEscolhas();
+}
+
+function atualizarEscolhas(){
+  const nomeVar = id => VARIACOES.find(v=>v.id===id)?.nome;
+  VARIACOES.forEach(v => {
+    const sel = state.picks[state.kind] === v.id, c = cartoes[v.id];
+    c.el.classList.toggle('escolhido', sel);
+    const b = c.el.querySelector('.usar');
+    b.textContent = sel ? 'Escolhido para ' + KINDS[state.kind].nome.toLowerCase() : 'Usar neste gráfico';
+    b.setAttribute('aria-pressed', sel);
+  });
+  const itens = Object.keys(KINDS).filter(k => state.picks[k]).map(k => `${KINDS[k].nome}: <b>${nomeVar(state.picks[k])}</b>`);
+  const box = document.getElementById('escolhas');
+  box.innerHTML = itens.length
+    ? `<span>Suas escolhas</span> ${itens.join('; ')} <button class="btn" id="copiar">Copiar escolhas</button>`
+    : `<span>Nenhum estilo escolhido. Marque “Usar neste gráfico” no cartão que preferir.</span>`;
+  const bc = document.getElementById('copiar');
+  if (bc) bc.onclick = () => {
+    const t = Object.keys(KINDS).filter(k=>state.picks[k]).map(k=>`${KINDS[k].nome}: ${nomeVar(state.picks[k])} (${state.picks[k]})`).join('\n')
+      + `\nPonto ${state.r} px, linha ${state.w} px`;
+    copiarTexto(t).then(ok => {
+      bc.textContent = ok ? 'Copiado' : 'Não deu para copiar; selecione o texto ao lado';
+      setTimeout(() => bc.textContent = 'Copiar escolhas', 2500);
+    });
+  };
+}
+
+// Em file:// o Chrome pode negar navigator.clipboard; cai para execCommand.
+async function copiarTexto(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+
+// ── Controles ──────────────────────────────────────────────────────
+function segmento(id, chave, conv, animar){
+  const seg = document.getElementById(id);
+  const marcar = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(conv(b.dataset.v) === state[chave])));
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state[chave] = conv(b.dataset.v); persistir(); marcar(); desenhar(animar);
+  });
+  marcar();
+}
+segmento('segKind', 'kind', String, true);
+segmento('segN', 'n', Number, true);
+segmento('segCen', 'cen', String, true);
+
+function deslizador(id, out, chave){
+  const r = document.getElementById(id), o = document.getElementById(out);
+  r.value = state[chave]; o.textContent = state[chave];
+  r.addEventListener('input', () => { state[chave] = +r.value; o.textContent = r.value; persistir(); desenhar(false); });
+}
+deslizador('rPonto', 'vPonto', 'r');
+deslizador('rLinha', 'vLinha', 'w');
+
+desenhar(true);
+</script>
+</body>
+</html>

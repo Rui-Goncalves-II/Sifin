@@ -8,6 +8,7 @@ import br.investimentos.service.*;
 import br.investimentos.service.GastosService.ResumoMensal;
 import br.investimentos.ui.util.FormatUtil;
 import br.investimentos.ui.util.GlossarioTooltip;
+import br.investimentos.ui.util.GraficoUtil;
 import br.investimentos.ui.util.UIUtil;
 import javafx.application.Platform;
 import javafx.embed.swing.SwingNode;
@@ -312,192 +313,85 @@ public class DashboardPanel extends BorderPane {
     private HBox buildCharts(ConsolidacaoService.ResultadoConsolidado r, double dolarTotal) {
         HBox hbox = new HBox(12);
 
-        java.awt.Color bgCard   = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border   = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut  = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color textMain = new java.awt.Color(0xe6, 0xed, 0xf3);
-        java.awt.Color green    = new java.awt.Color(0x3f, 0xb9, 0x50);
-        java.awt.Color red      = new java.awt.Color(0xf8, 0x51, 0x49);
-        java.awt.Color blue     = new java.awt.Color(0x58, 0xa6, 0xff);
-        java.awt.Color purple   = new java.awt.Color(0xbc, 0x8c, 0xff);
-        java.awt.Color amber    = new java.awt.Color(0xe3, 0xb3, 0x41);
-        java.awt.Font  fontSm   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11);
-        java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
-        java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
-        java.awt.BasicStroke lineStroke = new java.awt.BasicStroke(
-                1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
-        java.awt.geom.Ellipse2D.Double dotShape = new java.awt.geom.Ellipse2D.Double(-5, -5, 10, 10);
-
         // ── Pie chart ─────────────────────────────────────────────────
         DefaultPieDataset<String> pieData = new DefaultPieDataset<>();
         if (r.vtarf() > 0) pieData.setValue("Renda Fixa", r.vtarf());
         if (r.vtarv() > 0) pieData.setValue("Renda Variável", r.vtarv());
         if (dolarTotal > 0) pieData.setValue("Dólar", dolarTotal);
 
-        JFreeChart pie = ChartFactory.createPieChart("Alocação", pieData, true, false, false);
-        pie.setBackgroundPaint(bgCard);
-        pie.setBorderVisible(false);
-        pie.getTitle().setPaint(textMut);
-        pie.getTitle().setFont(fontBold);
+        JFreeChart pie = ChartFactory.createPieChart(null, pieData, true, false, false);
 
         org.jfree.chart.plot.PiePlot<?> piePlot = (org.jfree.chart.plot.PiePlot<?>) pie.getPlot();
-        piePlot.setBackgroundPaint(bgCard);
+        piePlot.setBackgroundPaint(GraficoUtil.FUNDO_CARD);
         piePlot.setOutlinePaint(null);
         piePlot.setShadowPaint(null);
-        piePlot.setSectionPaint("Renda Fixa", green);
-        piePlot.setSectionPaint("Renda Variável", blue);
-        piePlot.setSectionPaint("Dólar", amber);
-        piePlot.setLabelBackgroundPaint(new java.awt.Color(0x1c, 0x22, 0x30));
-        piePlot.setLabelOutlinePaint(border);
+        piePlot.setSectionPaint("Renda Fixa", GraficoUtil.VERDE);
+        piePlot.setSectionPaint("Renda Variável", GraficoUtil.AZUL);
+        piePlot.setSectionPaint("Dólar", GraficoUtil.AMBAR);
+        piePlot.setLabelBackgroundPaint(GraficoUtil.FUNDO_HOVER);
+        piePlot.setLabelOutlinePaint(GraficoUtil.BORDA);
         piePlot.setLabelShadowPaint(null);
-        piePlot.setLabelFont(fontXs);
-        piePlot.setLabelPaint(textMain);
+        piePlot.setLabelFont(GraficoUtil.FONTE_ROTULO);
+        piePlot.setLabelPaint(GraficoUtil.TEXTO);
 
         org.jfree.chart.title.LegendTitle pieLegend = pie.getLegend();
         if (pieLegend != null) {
-            pieLegend.setBackgroundPaint(bgCard);
-            pieLegend.setItemPaint(textMut);
-            pieLegend.setItemFont(fontSm);
+            pieLegend.setBackgroundPaint(GraficoUtil.FUNDO_CARD);
+            pieLegend.setItemPaint(GraficoUtil.TEXTO_MUDO);
+            pieLegend.setItemFont(GraficoUtil.FONTE_EIXO);
         }
 
-        SwingNode pieNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(pie);
-            cp.setBackground(bgCard);
-            pieNode.setContent(cp);
-        });
-        StackPane pieWrapper = new StackPane(pieNode);
-        pieWrapper.setPrefSize(300, 240);
+        StackPane pieWrapper = GraficoUtil.noGrafico(pie, 300, 240);
 
-        // ── Rendimento Mensal ──────────────────────────────────────────
+        // ── Rendimento Mensal / Acumulado (anéis e curva suave) ─────────
         DefaultCategoryDataset monthlyData = buildMonthlyData();
+        StackPane monthlyWrapper = graficoAneis(monthlyData,
+                new java.awt.Color(0x7d, 0x8f, 0xa0, 178),
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE);
 
-        org.jfree.chart.axis.CategoryAxis xAxisM = new org.jfree.chart.axis.CategoryAxis(null);
-        xAxisM.setTickLabelPaint(textMut);
-        xAxisM.setTickLabelFont(fontXs);
-        xAxisM.setAxisLinePaint(border);
-        xAxisM.setTickMarkPaint(border);
-
-        org.jfree.chart.axis.NumberAxis yAxisM = new org.jfree.chart.axis.NumberAxis("R$");
-        yAxisM.setTickLabelPaint(textMut);
-        yAxisM.setTickLabelFont(fontXs);
-        yAxisM.setAxisLinePaint(border);
-        yAxisM.setTickMarkPaint(border);
-        yAxisM.setLabelPaint(textMut);
-        yAxisM.setLabelFont(fontSm);
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer monthlyRenderer =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) { return textMut; }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) {
-                    Number val = monthlyData.getValue(row, col);
-                    return (val != null && val.doubleValue() >= 0) ? green : red;
-                }
-            };
-        monthlyRenderer.setDefaultLinesVisible(true);
-        monthlyRenderer.setDefaultShapesVisible(true);
-        monthlyRenderer.setDefaultShapesFilled(true);
-        monthlyRenderer.setUseFillPaint(true);
-        monthlyRenderer.setDefaultShape(dotShape);
-        monthlyRenderer.setDefaultStroke(lineStroke);
-
-        org.jfree.chart.plot.CategoryPlot monthlyPlot = new org.jfree.chart.plot.CategoryPlot(
-                monthlyData, xAxisM, yAxisM, monthlyRenderer);
-        monthlyPlot.setBackgroundPaint(bgCard);
-        monthlyPlot.setOutlinePaint(border);
-        monthlyPlot.setRangeGridlinePaint(border);
-        monthlyPlot.setDomainGridlinesVisible(false);
-        monthlyPlot.setRangeZeroBaselinePaint(textMut);
-        monthlyPlot.setRangeZeroBaselineVisible(true);
-
-        JFreeChart monthlyChart = new JFreeChart("Rendimento Mensal", fontBold, monthlyPlot, false);
-        monthlyChart.setBackgroundPaint(bgCard);
-        monthlyChart.setBorderVisible(false);
-        monthlyChart.getTitle().setPaint(textMut);
-        monthlyChart.getTitle().setFont(fontBold);
-
-        SwingNode monthlyNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(monthlyChart);
-            cp.setBackground(bgCard);
-            monthlyNode.setContent(cp);
-        });
-        StackPane monthlyWrapper = new StackPane(monthlyNode);
-        monthlyWrapper.setPrefSize(360, 240);
-
-        // ── Rendimento Acumulado ───────────────────────────────────────
         DefaultCategoryDataset accData = buildAccumulatedData();
+        StackPane accWrapper = graficoAneis(accData, GraficoUtil.ROXO,
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.ROXO);
 
-        org.jfree.chart.axis.CategoryAxis xAxisA = new org.jfree.chart.axis.CategoryAxis(null);
-        xAxisA.setTickLabelPaint(textMut);
-        xAxisA.setTickLabelFont(fontXs);
-        xAxisA.setAxisLinePaint(border);
-        xAxisA.setTickMarkPaint(border);
-
-        org.jfree.chart.axis.NumberAxis yAxisA = new org.jfree.chart.axis.NumberAxis("R$");
-        yAxisA.setTickLabelPaint(textMut);
-        yAxisA.setTickLabelFont(fontXs);
-        yAxisA.setAxisLinePaint(border);
-        yAxisA.setTickMarkPaint(border);
-        yAxisA.setLabelPaint(textMut);
-        yAxisA.setLabelFont(fontSm);
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer accRenderer =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) { return purple; }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) {
-                    Number val = accData.getValue(row, col);
-                    return (val != null && val.doubleValue() >= 0) ? purple : red;
-                }
-            };
-        accRenderer.setDefaultLinesVisible(true);
-        accRenderer.setDefaultShapesVisible(true);
-        accRenderer.setDefaultShapesFilled(true);
-        accRenderer.setUseFillPaint(true);
-        accRenderer.setDefaultShape(dotShape);
-        accRenderer.setDefaultStroke(lineStroke);
-
-        org.jfree.chart.plot.CategoryPlot accPlot = new org.jfree.chart.plot.CategoryPlot(
-                accData, xAxisA, yAxisA, accRenderer);
-        accPlot.setBackgroundPaint(bgCard);
-        accPlot.setOutlinePaint(border);
-        accPlot.setRangeGridlinePaint(border);
-        accPlot.setDomainGridlinesVisible(false);
-        accPlot.setRangeZeroBaselinePaint(textMut);
-        accPlot.setRangeZeroBaselineVisible(true);
-
-        JFreeChart accChart = new JFreeChart("Rendimento Acumulado", fontBold, accPlot, false);
-        accChart.setBackgroundPaint(bgCard);
-        accChart.setBorderVisible(false);
-        accChart.getTitle().setPaint(textMut);
-        accChart.getTitle().setFont(fontBold);
-
-        SwingNode accNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(accChart);
-            cp.setBackground(bgCard);
-            accNode.setContent(cp);
-        });
-        StackPane accWrapper = new StackPane(accNode);
-        accWrapper.setPrefSize(360, 240);
-
-        VBox pieBox = new VBox(pieWrapper);
-        pieBox.getStyleClass().add("card");
-        pieBox.setPadding(Insets.EMPTY);
+        VBox pieBox = cardGrafico("Alocação", pieWrapper);
         HBox.setHgrow(pieBox, Priority.NEVER);
 
-        VBox monthlyBox = new VBox(monthlyWrapper);
-        monthlyBox.getStyleClass().add("card");
-        monthlyBox.setPadding(Insets.EMPTY);
+        VBox monthlyBox = cardGrafico("Rendimento mensal", monthlyWrapper);
         HBox.setHgrow(monthlyBox, Priority.ALWAYS);
 
-        VBox accBox = new VBox(accWrapper);
-        accBox.getStyleClass().add("card");
-        accBox.setPadding(Insets.EMPTY);
+        VBox accBox = cardGrafico("Rendimento acumulado", accWrapper);
         HBox.setHgrow(accBox, Priority.ALWAYS);
 
         hbox.getChildren().addAll(pieBox, monthlyBox, accBox);
         return hbox;
+    }
+
+    /** Card com título JavaFX (mesmo padrão do card Valor da Cota) e o gráfico ocupando o resto. */
+    private VBox cardGrafico(String titulo, StackPane grafico) {
+        Label t = new Label(titulo);
+        t.getStyleClass().add("card-title");
+        VBox box = new VBox(8, t, grafico);
+        VBox.setVgrow(grafico, Priority.ALWAYS);
+        box.getStyleClass().add("card");
+        box.setPadding(new Insets(12, 14, 10, 14));
+        return box;
+    }
+
+    /** Gráfico de categorias no estilo "anéis e curva suave", com linha no zero e grade tracejada. */
+    private StackPane graficoAneis(DefaultCategoryDataset ds, java.awt.Color corLinha,
+                                   java.util.function.Function<Number, java.awt.Color> corDoValor) {
+        org.jfree.chart.renderer.category.LineAndShapeRenderer rend = GraficoUtil.rendererAneis(corLinha, corDoValor);
+        rend.setDefaultToolTipGenerator(GraficoUtil.tooltipReais());
+
+        org.jfree.chart.axis.CategoryAxis x = new org.jfree.chart.axis.CategoryAxis();
+        GraficoUtil.estilizarEixo(x);
+        org.jfree.chart.axis.NumberAxis y = GraficoUtil.eixoValores(false);
+
+        org.jfree.chart.plot.CategoryPlot plot = new org.jfree.chart.plot.CategoryPlot(ds, x, y, rend);
+        GraficoUtil.estilizarPlot(plot, true);
+        GraficoUtil.linhaZero(plot, .55);
+
+        return GraficoUtil.noGrafico(new JFreeChart(null, null, plot, false), 360, 220);
     }
 
     private DefaultCategoryDataset buildMonthlyData() {

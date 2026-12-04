@@ -2,6 +2,7 @@ package br.investimentos.ui.rendavariavel;
 
 import br.investimentos.model.VacMensal;
 import br.investimentos.ui.util.FormatUtil;
+import br.investimentos.ui.util.GraficoUtil;
 import javafx.application.Platform;
 import javafx.embed.swing.SwingNode;
 import javafx.event.Event;
@@ -50,13 +51,11 @@ public class ValorCotaCard extends VBox {
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
     private static final long DIA_MS = 24L * 60 * 60 * 1000;
-    private static final int MAX_PONTOS_COM_MARCADOR = 120;
     private static final DateTimeFormatter FMT_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final List<VacMensal> vacs;
     private final DateAxis eixoX;
     private final NumberAxis eixoY;
-    private final XYLineAndShapeRenderer renderer;
     private final Label rodape = new Label();
     private final ToggleGroup atalhos = new ToggleGroup();
     /** Intervalo aplicado pelo último atalho; zoom manual diferente desmarca o atalho. */
@@ -74,12 +73,8 @@ public class ValorCotaCard extends VBox {
         setSpacing(8);
         setPadding(new Insets(12, 14, 10, 14));
 
-        java.awt.Color bgCard  = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border  = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color blue    = new java.awt.Color(0x58, 0xa6, 0xff);
-        java.awt.Color verde   = new java.awt.Color(0x4c, 0xd1, 0x64);
-        java.awt.Font  fontXs  = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
+        java.awt.Color bgCard  = GraficoUtil.FUNDO_CARD;
+        java.awt.Color verde   = GraficoUtil.VERDE;
 
         // ── Série ─────────────────────────────────────────────────────────
         TimeSeries serie = new TimeSeries("VAC");
@@ -93,52 +88,31 @@ public class ValorCotaCard extends VBox {
         // ── Eixos ─────────────────────────────────────────────────────────
         eixoX = new DateAxis(null, TimeZone.getDefault(), PT_BR);
         eixoX.setStandardTickUnits(DateAxis.createStandardDateTickUnits(TimeZone.getDefault(), PT_BR));
-        eixoX.setTickLabelPaint(textMut); eixoX.setTickLabelFont(fontXs);
-        eixoX.setAxisLinePaint(border); eixoX.setTickMarkPaint(border);
+        GraficoUtil.estilizarEixo(eixoX);
         eixoX.setLowerMargin(0.02); eixoX.setUpperMargin(0.02);
 
-        eixoY = new NumberAxis("R$");
-        eixoY.setLabelPaint(textMut); eixoY.setLabelFont(fontXs);
-        eixoY.setTickLabelPaint(textMut); eixoY.setTickLabelFont(fontXs);
-        eixoY.setAxisLinePaint(border); eixoY.setTickMarkPaint(border);
+        eixoY = GraficoUtil.eixoValores(true);
         eixoY.setAutoRangeIncludesZero(false);
-        eixoY.setNumberFormatOverride(new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(PT_BR)));
 
         // ── Renderer ──────────────────────────────────────────────────────
         LocalDate hoje = LocalDate.now();
         long hojeMs = inicioDoDia(hoje);
-        renderer = new XYLineAndShapeRenderer(true, true) {
-            @Override public java.awt.Paint getItemPaint(int row, int col) {
-                return ehHoje(col) ? verde : blue;
-            }
-            @Override public java.awt.Paint getItemFillPaint(int row, int col) {
-                return ehHoje(col) ? verde : blue;
-            }
-            private boolean ehHoje(int col) {
-                return serie.getTimePeriod(col).getFirstMillisecond() == hojeMs;
-            }
-        };
-        renderer.setSeriesPaint(0, blue);
-        renderer.setUseFillPaint(true);
-        renderer.setDefaultShapesFilled(true);
-        renderer.setSeriesShape(0, new java.awt.geom.Ellipse2D.Double(-3.5, -3.5, 7, 7));
-        renderer.setSeriesStroke(0, new java.awt.BasicStroke(
-                1.6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+        // Área em degradê; o último ponto ganha anel (verde quando é o valor de hoje)
+        XYLineAndShapeRenderer renderer = GraficoUtil.rendererArea(GraficoUtil.AZUL,
+                item -> serie.getTimePeriod(item).getFirstMillisecond() == hojeMs ? verde : GraficoUtil.AZUL);
         DecimalFormat brl = new DecimalFormat("'R$ '#,##0.00", DecimalFormatSymbols.getInstance(PT_BR));
         renderer.setDefaultToolTipGenerator(new StandardXYToolTipGenerator(
                 "{1} — {2}", new SimpleDateFormat("dd/MM/yyyy", PT_BR), brl));
 
         // ── Plot / chart ──────────────────────────────────────────────────
         XYPlot plot = new XYPlot(ds, eixoX, eixoY, renderer);
-        plot.setBackgroundPaint(bgCard); plot.setOutlinePaint(border);
-        plot.setRangeGridlinePaint(border); plot.setDomainGridlinePaint(border);
-        plot.setDomainGridlinesVisible(false);
+        GraficoUtil.estilizarPlot(plot, false);
         plot.setDomainPannable(true);
 
         ValueMarker marcaHoje = new ValueMarker(hojeMs + DIA_MS / 2,
-                new java.awt.Color(0x4c, 0xd1, 0x64, 90), new java.awt.BasicStroke(1f));
+                GraficoUtil.comAlfa(verde, .35), new java.awt.BasicStroke(1f));
         marcaHoje.setLabel("Hoje");
-        marcaHoje.setLabelFont(fontXs);
+        marcaHoje.setLabelFont(GraficoUtil.FONTE_EIXO);
         marcaHoje.setLabelPaint(verde);
         marcaHoje.setLabelAnchor(RectangleAnchor.TOP_LEFT);
         marcaHoje.setLabelTextAnchor(TextAnchor.TOP_RIGHT);
@@ -267,7 +241,7 @@ public class ValorCotaCard extends VBox {
         else SwingUtilities.invokeLater(r);
     }
 
-    /** Ajusta o eixo Y aos pontos visíveis, liga/desliga marcadores e atualiza o rodapé. */
+    /** Ajusta o eixo Y aos pontos visíveis e atualiza o rodapé. */
     private void aoMudarIntervalo() {
         long ini = (long) eixoX.getLowerBound();
         long fim = (long) eixoX.getUpperBound();
@@ -289,7 +263,6 @@ public class ValorCotaCard extends VBox {
             double folga = Math.max((max - min) * 0.08, Math.max(Math.abs(max) * 0.01, 0.01));
             eixoY.setRange(min - folga, max + folga);
         }
-        renderer.setSeriesShapesVisible(0, n <= MAX_PONTOS_COM_MARCADOR);
 
         long[] at = intervaloAtalho;
         boolean manual = at == null || Math.abs(at[0] - ini) > 1000 || Math.abs(at[1] - fim) > 1000;

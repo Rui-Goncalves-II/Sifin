@@ -8,6 +8,7 @@ import br.investimentos.repository.*;
 import br.investimentos.service.*;
 import br.investimentos.service.BrapiService;
 import br.investimentos.ui.util.FormatUtil;
+import br.investimentos.ui.util.GraficoUtil;
 import br.investimentos.ui.util.GlossarioTooltip;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -16,9 +17,6 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-import javafx.embed.swing.SwingNode;
-import javax.swing.SwingUtilities;
-import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.category.DefaultCategoryDataset;
 
@@ -370,17 +368,7 @@ public class RendaVariavelDetalhePanel extends BorderPane {
     }
 
     private HBox buildGraficos(List<AporteRv> aportes) {
-        java.awt.Color bgCard  = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border  = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color amber   = new java.awt.Color(0xe3, 0xb3, 0x41);
-        java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
-        java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
-        java.awt.BasicStroke stroke = new java.awt.BasicStroke(
-                1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
-        java.awt.geom.Ellipse2D.Double dot = new java.awt.geom.Ellipse2D.Double(-5, -5, 10, 10);
-
-        // ── Dividendos por Período ────────────────────────────────────────
+        // ── Dividendos por Período (hastes) ──────────────────────────────
         Map<String, Double> divMap = new LinkedHashMap<>();
         aportes.stream()
             .filter(a -> a.getTipoOp() == TipoOperacaoRv.DIVIDENDO)
@@ -392,45 +380,33 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         divMap.forEach((key, val) -> divDs.addValue(val, "Dividendos", key));
 
         org.jfree.chart.renderer.category.LineAndShapeRenderer divRend =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) { return amber; }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) { return amber; }
-            };
-        divRend.setDefaultLinesVisible(true); divRend.setDefaultShapesVisible(true);
-        divRend.setDefaultShapesFilled(true); divRend.setUseFillPaint(true);
-        divRend.setDefaultShape(dot); divRend.setDefaultStroke(stroke);
+                GraficoUtil.rendererHastes(v -> GraficoUtil.AMBAR);
+        divRend.setDefaultToolTipGenerator(GraficoUtil.tooltipReais());
 
-        org.jfree.chart.axis.CategoryAxis xD = new org.jfree.chart.axis.CategoryAxis(null);
-        xD.setTickLabelPaint(textMut); xD.setTickLabelFont(fontXs);
-        xD.setAxisLinePaint(border); xD.setTickMarkPaint(border);
-        org.jfree.chart.axis.NumberAxis yD = new org.jfree.chart.axis.NumberAxis("R$");
-        yD.setTickLabelPaint(textMut); yD.setTickLabelFont(fontXs);
-        yD.setAxisLinePaint(border); yD.setTickMarkPaint(border);
+        org.jfree.chart.axis.CategoryAxis xD = new org.jfree.chart.axis.CategoryAxis();
+        GraficoUtil.estilizarEixo(xD);
+        org.jfree.chart.axis.NumberAxis yD = GraficoUtil.eixoValores(false);
 
         org.jfree.chart.plot.CategoryPlot divPlot = new org.jfree.chart.plot.CategoryPlot(divDs, xD, yD, divRend);
-        divPlot.setBackgroundPaint(bgCard); divPlot.setOutlinePaint(border);
-        divPlot.setRangeGridlinePaint(border); divPlot.setDomainGridlinesVisible(false);
+        GraficoUtil.estilizarPlot(divPlot, false);
+        GraficoUtil.linhaZero(divPlot, .6);
 
-        String divTitle = (anoSelecionado != ANO_TODOS)
-                ? "Dividendos — " + anoSelecionado
-                : "Dividendos por Período";
-        JFreeChart divChart = new JFreeChart(divTitle, fontBold, divPlot, false);
-        divChart.setBackgroundPaint(bgCard); divChart.setBorderVisible(false);
-        divChart.getTitle().setPaint(textMut); divChart.getTitle().setFont(fontBold);
+        StackPane divPane = GraficoUtil.noGrafico(new JFreeChart(null, null, divPlot, false), 400, 240);
+        divPane.setMinHeight(200);
 
-        SwingNode divNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(divChart); cp.setBackground(bgCard); divNode.setContent(cp);
-        });
-        StackPane divPane = new StackPane(divNode); divPane.setPrefSize(400, 220);
+        Label divTitulo = new Label((anoSelecionado != ANO_TODOS)
+                ? "Dividendos em " + anoSelecionado
+                : "Dividendos por período");
+        divTitulo.getStyleClass().add("card-title");
 
         ValorCotaCard vacBox = new ValorCotaCard(vacRepo.findByInvestimento(inv.getId()),
                 anoSelecionado != ANO_TODOS ? anoSelecionado : null);
         HBox.setHgrow(vacBox, Priority.ALWAYS);
 
-        VBox divBox = new VBox(divPane);
+        VBox divBox = new VBox(8, divTitulo, divPane);
         VBox.setVgrow(divPane, Priority.ALWAYS);
-        divBox.getStyleClass().add("card"); divBox.setPadding(Insets.EMPTY);
+        divBox.getStyleClass().add("card");
+        divBox.setPadding(new Insets(12, 14, 10, 14));
         HBox.setHgrow(divBox, Priority.ALWAYS);
 
         return new HBox(12, vacBox, divBox);
