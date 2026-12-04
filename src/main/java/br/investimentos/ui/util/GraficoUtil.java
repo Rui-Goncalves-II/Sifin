@@ -32,9 +32,9 @@ import java.util.function.Function;
  * {@code docs/prototipos/graficos-pontos.html}.
  * <ul>
  *   <li>{@link #rendererArea}: linha com área em degradê, só o último ponto destacado (Valor da cota).</li>
- *   <li>{@link #rendererColunas}: colunas chapadas (Dividendos).</li>
+ *   <li>{@link #rendererColunas}: colunas chapadas (Dividendos, Rendimento mensal).</li>
  *   <li>{@link #rendererDegrau}: linha em degraus com preenchimento leve (Gastos).</li>
- *   <li>{@link #rendererAneis} / {@link #rendererOnda}: curva suave com anéis (Rendimentos, Saldo RF).</li>
+ *   <li>{@link #rendererAneis} / {@link #rendererOnda}: curva suave com anéis (Rendimento acumulado, Saldo RF).</li>
  * </ul>
  */
 public final class GraficoUtil {
@@ -198,12 +198,18 @@ public final class GraficoUtil {
                 int passo = 1;
                 if (largura > 0 && getPlot() instanceof CategoryPlot cp && cp.getCategories() != null) {
                     List<?> cats = cp.getCategories();
-                    float w = g2.getFontMetrics(getTickLabelFont(categoria)).stringWidth(texto) + 8f;
-                    passo = Math.max(1, (int) Math.ceil(w / largura));
+                    // passo único, pelo rótulo mais largo, para os rótulos ficarem em intervalos regulares
+                    java.awt.FontMetrics fm = g2.getFontMetrics(getTickLabelFont(categoria));
+                    int maior = 0;
+                    for (Object c : cats) maior = Math.max(maior, fm.stringWidth(rotulo.apply(String.valueOf(c))));
+                    // "largura" exclui o vão entre colunas, mas o rótulo pode ocupá-lo
+                    float espaco = largura / (float) Math.max(0.1, 1 - getCategoryMargin());
+                    passo = Math.max(1, (int) Math.ceil((maior + 4f) / espaco));
                     int idx = cats.indexOf(categoria);
                     if (passo > 1 && idx >= 0 && (cats.size() - 1 - idx) % passo != 0) texto = "";
                 }
-                return super.createLabel(texto, largura * passo, borda, g2);
+                float espacoTotal = largura / (float) Math.max(0.1, 1 - getCategoryMargin());
+                return super.createLabel(texto, espacoTotal * passo, borda, g2);
             }
         };
         estilizarEixo(eixo);
@@ -326,16 +332,92 @@ public final class GraficoUtil {
 
     // ── Colunas (categorias) ─────────────────────────────────────────────
 
+    /** Espaço entre colunas (fração do eixo); use no eixo X de todo gráfico de colunas. */
+    public static final double MARGEM_COLUNAS = 0.3;
+
     /** Colunas chapadas (sem brilho nem sombra), cor única, largura limitada para poucos meses. */
     public static org.jfree.chart.renderer.category.BarRenderer rendererColunas(Color cor) {
-        org.jfree.chart.renderer.category.BarRenderer r = new org.jfree.chart.renderer.category.BarRenderer();
+        return rendererColunas(v -> cor);
+    }
+
+    /** Colunas chapadas com a cor definida pelo valor (ex.: verde positivo, vermelho negativo). */
+    public static org.jfree.chart.renderer.category.BarRenderer rendererColunas(Function<Number, Color> corDoValor) {
+        org.jfree.chart.renderer.category.BarRenderer r = new org.jfree.chart.renderer.category.BarRenderer() {
+            @Override public Paint getItemPaint(int row, int col) {
+                return comAlfa(corDoValor.apply(getPlot().getDataset().getValue(row, col)), .85);
+            }
+        };
         r.setBarPainter(new org.jfree.chart.renderer.category.StandardBarPainter());
         r.setShadowVisible(false);
         r.setDrawBarOutline(false);
-        r.setSeriesPaint(0, comAlfa(cor, .85));
         r.setMaximumBarWidth(0.06);
         r.setItemMargin(0);
         return r;
+    }
+
+    /** Máximo de colunas visíveis ao mesmo tempo: um ano em gráficos mensais, um mês em diários. */
+    public static final int MAX_COLUNAS_MENSAL = 12;
+    public static final int MAX_COLUNAS_DIARIO = 30;
+
+    /**
+     * Gráfico de colunas por categoria (linha no zero, grade suave, tooltip em R$) que mostra
+     * no máximo {@code maxColunas} de cada vez, começando pelas mais recentes. Com mais dados,
+     * aparece embaixo uma barra com ‹ › (anda uma janela inteira) e o período visível; a roda
+     * do mouse sobre o gráfico anda uma coluna.
+     */
+    public static javafx.scene.layout.Region graficoColunas(CategoryDataset ds, CategoryAxis eixoX,
+                                                            Function<Number, Color> corDoValor, int maxColunas,
+                                                            double largura, double altura) {
+        int total = ds.getColumnCount();
+        int inicio = Math.max(0, total - maxColunas);
+        org.jfree.data.category.SlidingCategoryDataset janela =
+                new org.jfree.data.category.SlidingCategoryDataset(ds, inicio, maxColunas);
+
+        org.jfree.chart.renderer.category.BarRenderer rend = rendererColunas(corDoValor);
+        rend.setDefaultToolTipGenerator(tooltipReais());
+        eixoX.setCategoryMargin(MARGEM_COLUNAS);
+        CategoryPlot plot = new CategoryPlot(janela, eixoX, eixoValores(false), rend);
+        estilizarPlot(plot, false);
+        linhaZero(plot, .6);
+        javafx.scene.layout.StackPane grafico =
+                noGrafico(new org.jfree.chart.JFreeChart(null, null, plot, false), largura, altura);
+        if (total <= maxColunas) return grafico;
+
+        // ── Navegação pela janela ──
+        javafx.scene.control.Button anterior = new javafx.scene.control.Button("‹");
+        javafx.scene.control.Button proximo = new javafx.scene.control.Button("›");
+        for (javafx.scene.control.Button b : new javafx.scene.control.Button[]{anterior, proximo}) {
+            b.getStyleClass().addAll("pill-btn", "pill-chart");
+            b.setFocusTraversable(true);
+        }
+        anterior.setTooltip(new javafx.scene.control.Tooltip("Mostrar período anterior"));
+        proximo.setTooltip(new javafx.scene.control.Tooltip("Mostrar período seguinte"));
+        javafx.scene.control.Label periodo = new javafx.scene.control.Label();
+        periodo.setStyle("-fx-text-fill: #7d8fa0; -fx-font-size: 12px;");
+
+        int ultimoInicio = total - maxColunas;
+        int[] pos = {inicio};
+        java.util.function.IntConsumer mover = delta -> {
+            pos[0] = Math.max(0, Math.min(ultimoInicio, pos[0] + delta));
+            int p = pos[0];
+            periodo.setText(ds.getColumnKey(p) + " a " + ds.getColumnKey(p + maxColunas - 1));
+            anterior.setDisable(p == 0);
+            proximo.setDisable(p == ultimoInicio);
+            javax.swing.SwingUtilities.invokeLater(() -> janela.setFirstCategoryIndex(p));  // dataset é do Swing
+        };
+        anterior.setOnAction(e -> mover.accept(-maxColunas));
+        proximo.setOnAction(e -> mover.accept(maxColunas));
+        grafico.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
+            if (e.getDeltaY() != 0) mover.accept(e.getDeltaY() > 0 ? -1 : 1);
+            e.consume();   // a roda move o gráfico, não a página
+        });
+        mover.accept(0);
+
+        javafx.scene.layout.HBox barra = new javafx.scene.layout.HBox(8, anterior, periodo, proximo);
+        barra.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(6, grafico, barra);
+        javafx.scene.layout.VBox.setVgrow(grafico, javafx.scene.layout.Priority.ALWAYS);
+        return box;
     }
 
     // ── Degraus (categorias, uma ou mais séries) ─────────────────────────

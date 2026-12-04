@@ -17,7 +17,6 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-import org.jfree.chart.JFreeChart;
 import org.jfree.data.category.DefaultCategoryDataset;
 
 import javafx.application.Platform;
@@ -379,17 +378,8 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         DefaultCategoryDataset divDs = new DefaultCategoryDataset();
         divMap.forEach((key, val) -> divDs.addValue(val, "Dividendos", key));
 
-        org.jfree.chart.renderer.category.BarRenderer divRend = GraficoUtil.rendererColunas(GraficoUtil.AMBAR);
-        divRend.setDefaultToolTipGenerator(GraficoUtil.tooltipReais());
-
-        org.jfree.chart.axis.CategoryAxis xD = GraficoUtil.eixoMeses();
-        org.jfree.chart.axis.NumberAxis yD = GraficoUtil.eixoValores(false);
-
-        org.jfree.chart.plot.CategoryPlot divPlot = new org.jfree.chart.plot.CategoryPlot(divDs, xD, yD, divRend);
-        GraficoUtil.estilizarPlot(divPlot, false);
-        GraficoUtil.linhaZero(divPlot, .6);
-
-        StackPane divPane = GraficoUtil.noGrafico(new JFreeChart(null, null, divPlot, false), 400, 240);
+        javafx.scene.layout.Region divPane = GraficoUtil.graficoColunas(divDs, GraficoUtil.eixoMeses(),
+                v -> GraficoUtil.AMBAR, GraficoUtil.MAX_COLUNAS_MENSAL, 400, 240);
         divPane.setMinHeight(200);
 
         String divTitulo = (anoSelecionado != ANO_TODOS)

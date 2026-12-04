@@ -343,11 +343,11 @@ public class DashboardPanel extends BorderPane {
 
         StackPane pieWrapper = GraficoUtil.noGrafico(pie, 300, 240);
 
-        // ── Rendimento Mensal / Acumulado (anéis e curva suave) ─────────
+        // ── Rendimento Mensal (colunas) / Acumulado (onda) ──────────────
         DefaultCategoryDataset monthlyData = buildMonthlyData();
-        StackPane monthlyWrapper = GraficoUtil.graficoOnda(monthlyData, GraficoUtil.eixoMeses(),
-                GraficoUtil.comAlfa(GraficoUtil.TEXTO_MUDO, .7),
-                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE, 360, 220);
+        Region monthlyWrapper = GraficoUtil.graficoColunas(monthlyData, GraficoUtil.eixoMeses(),
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE,
+                GraficoUtil.MAX_COLUNAS_MENSAL, 360, 220);
 
         DefaultCategoryDataset accData = buildAccumulatedData();
         StackPane accWrapper = GraficoUtil.graficoOnda(accData, GraficoUtil.eixoMeses(), GraficoUtil.ROXO,

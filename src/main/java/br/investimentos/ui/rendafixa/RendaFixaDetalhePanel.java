@@ -415,16 +415,15 @@ public class RendaFixaDetalhePanel extends BorderPane {
                 SerieZoomCard.Estilo.ONDA, GraficoUtil.AZUL, "Nenhum VTA registrado.");
         HBox.setHgrow(saldoBox, Priority.ALWAYS);
 
-        // ── Rendimento por VTA (onda, eixo dia/mês) ──────────────────────
+        // ── Rendimento por VTA (colunas, eixo dia/mês) ─────────────────────
         DefaultCategoryDataset rendDs = new DefaultCategoryDataset();
         for (VtaMensal v : vtas) {
             double rMensal = rendSvc.calcularR(v) - somaAntByVtaId.getOrDefault(v.getId(), 0.0);
             rendDs.addValue(rMensal, "Rendimento", FormatUtil.diaMesAno(v.getPeriodoDia(), v.getPeriodoMes(), v.getPeriodoAno()));
         }
-        StackPane rendPane = GraficoUtil.graficoOnda(rendDs, GraficoUtil.eixoDiaMes(),
-                GraficoUtil.comAlfa(GraficoUtil.TEXTO_MUDO, .7),
+        javafx.scene.layout.Region rendPane = GraficoUtil.graficoColunas(rendDs, GraficoUtil.eixoDiaMes(),
                 v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE,
-                400, 240);
+                GraficoUtil.MAX_COLUNAS_DIARIO, 400, 240);
         rendPane.setMinHeight(200);
         VBox rendBox = GraficoUtil.card((anoSelecionado != ANO_TODOS)
                 ? "Rendimento mensal em " + anoSelecionado
