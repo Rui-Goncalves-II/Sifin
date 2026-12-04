@@ -3,17 +3,14 @@ package br.investimentos.ui.gastos;
 import br.investimentos.service.GastosService;
 import br.investimentos.service.GastosService.ResumoMensal;
 import br.investimentos.ui.util.FormatUtil;
-import javafx.embed.swing.SwingNode;
+import br.investimentos.ui.util.GraficoUtil;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.category.DefaultCategoryDataset;
 
-import javax.swing.*;
 import java.time.LocalDate;
 import java.util.List;
 import javafx.util.StringConverter;
@@ -172,21 +169,9 @@ public class GastosDashboardPanel extends BorderPane {
         return new HBox(12, card, vmaCard);
     }
 
-    // ── Gráfico multi-série (GAT + GDT + GMT) ────────────────────────────
+    // ── Gráfico multi-série (GAT + GDT + GMT), em degraus ───────────────
 
     private VBox buildMultiLineChart(List<ResumoMensal> dados) {
-        java.awt.Color bgCard   = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border   = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut  = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color amber    = new java.awt.Color(0xe3, 0xb3, 0x41);
-        java.awt.Color blue     = new java.awt.Color(0x58, 0xa6, 0xff);
-        java.awt.Color purple   = new java.awt.Color(0xbc, 0x8c, 0xff);
-        java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
-        java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
-        java.awt.BasicStroke stroke = new java.awt.BasicStroke(
-                1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
-        java.awt.geom.Ellipse2D.Double dot = new java.awt.geom.Ellipse2D.Double(-4, -4, 8, 8);
-
         DefaultCategoryDataset ds = new DefaultCategoryDataset();
         for (ResumoMensal r : dados) {
             String label = mesLabel(r.mes(), r.ano());
@@ -195,143 +180,43 @@ public class GastosDashboardPanel extends BorderPane {
             ds.addValue(r.mensalidade(), "Mensalidades", label);
         }
 
-        org.jfree.chart.axis.CategoryAxis xAxis = new org.jfree.chart.axis.CategoryAxis(null);
-        xAxis.setTickLabelPaint(textMut);
-        xAxis.setTickLabelFont(fontXs);
-        xAxis.setAxisLinePaint(border);
-        xAxis.setTickMarkPaint(border);
-
-        org.jfree.chart.axis.NumberAxis yAxis = new org.jfree.chart.axis.NumberAxis("R$");
-        yAxis.setTickLabelPaint(textMut);
-        yAxis.setTickLabelFont(fontXs);
-        yAxis.setAxisLinePaint(border);
-        yAxis.setTickMarkPaint(border);
-        yAxis.setLabelPaint(textMut);
-        yAxis.setLabelFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11));
-        yAxis.setAutoRangeIncludesZero(true);
-
-        java.awt.Color[] colors = {amber, blue, purple};
-        org.jfree.chart.renderer.category.LineAndShapeRenderer renderer =
-                new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                    @Override public java.awt.Paint getItemPaint(int row, int col) { return colors[row]; }
-                    @Override public java.awt.Paint getItemFillPaint(int row, int col) { return colors[row]; }
-                };
-        renderer.setDefaultLinesVisible(true);
-        renderer.setDefaultShapesVisible(true);
-        renderer.setDefaultShapesFilled(true);
-        renderer.setUseFillPaint(true);
-        renderer.setDefaultShape(dot);
-        renderer.setDefaultStroke(stroke);
-
-        org.jfree.chart.plot.CategoryPlot plot = new org.jfree.chart.plot.CategoryPlot(ds, xAxis, yAxis, renderer);
-        plot.setBackgroundPaint(bgCard);
-        plot.setOutlinePaint(border);
-        plot.setRangeGridlinePaint(border);
-        plot.setDomainGridlinesVisible(false);
-        plot.setRangeZeroBaselineVisible(true);
-        plot.setRangeZeroBaselinePaint(textMut);
-
-        JFreeChart chart = new JFreeChart("Gastos por Tipo e Mês", fontBold, plot, true);
-        chart.setBackgroundPaint(bgCard);
-        chart.setBorderVisible(false);
-        chart.getTitle().setPaint(textMut);
-        chart.getTitle().setFont(fontBold);
-
+        org.jfree.chart.plot.CategoryPlot plot = planoDegrau(ds,
+                GraficoUtil.AMBAR, GraficoUtil.AZUL, GraficoUtil.ROXO);
+        JFreeChart chart = new JFreeChart(null, null, plot, true);
         org.jfree.chart.title.LegendTitle legend = chart.getLegend();
-        if (legend != null) {
-            legend.setBackgroundPaint(bgCard);
-            legend.setItemPaint(textMut);
-            legend.setItemFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11));
-        }
+        legend.setBackgroundPaint(GraficoUtil.FUNDO_CARD);
+        legend.setItemPaint(GraficoUtil.TEXTO_MUDO);
+        legend.setItemFont(GraficoUtil.FONTE_EIXO);
+        legend.setFrame(org.jfree.chart.block.BlockBorder.NONE);
 
-        SwingNode node = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(chart);
-            cp.setBackground(bgCard);
-            node.setContent(cp);
-        });
-
-        StackPane wrapper = new StackPane(node);
-        wrapper.setPrefHeight(260);
-
-        VBox box = new VBox(wrapper);
-        box.getStyleClass().add("card");
-        box.setPadding(Insets.EMPTY);
-        return box;
+        StackPane wrapper = GraficoUtil.noGrafico(chart, 400, 260);
+        return GraficoUtil.card("Gastos por tipo e mês", wrapper);
     }
 
-    // ── Gráfico GT por mês ───────────────────────────────────────────────
+    // ── Gráfico GT por mês, em degraus ───────────────────────────────────
 
     private VBox buildTotalLineChart(List<ResumoMensal> dados) {
-        java.awt.Color bgCard   = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border   = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut  = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color red      = new java.awt.Color(0xf0, 0x88, 0x3e);
-        java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
-        java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
-        java.awt.BasicStroke stroke = new java.awt.BasicStroke(
-                2.0f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
-        java.awt.geom.Ellipse2D.Double dot = new java.awt.geom.Ellipse2D.Double(-5, -5, 10, 10);
-
         DefaultCategoryDataset ds = new DefaultCategoryDataset();
         for (ResumoMensal r : dados) {
             ds.addValue(r.total(), "Total", mesLabel(r.mes(), r.ano()));
         }
+        org.jfree.chart.plot.CategoryPlot plot = planoDegrau(ds, new java.awt.Color(0xf0, 0x88, 0x3e));
+        StackPane wrapper = GraficoUtil.noGrafico(new JFreeChart(null, null, plot, false), 400, 220);
+        return GraficoUtil.card("Gastos totais por mês (GT)", wrapper);
+    }
 
-        org.jfree.chart.axis.CategoryAxis xAxis = new org.jfree.chart.axis.CategoryAxis(null);
-        xAxis.setTickLabelPaint(textMut);
-        xAxis.setTickLabelFont(fontXs);
-        xAxis.setAxisLinePaint(border);
-        xAxis.setTickMarkPaint(border);
-
-        org.jfree.chart.axis.NumberAxis yAxis = new org.jfree.chart.axis.NumberAxis("R$");
-        yAxis.setTickLabelPaint(textMut);
-        yAxis.setTickLabelFont(fontXs);
-        yAxis.setAxisLinePaint(border);
-        yAxis.setTickMarkPaint(border);
-        yAxis.setLabelPaint(textMut);
-        yAxis.setLabelFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11));
-        yAxis.setAutoRangeIncludesZero(true);
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer renderer =
-                new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                    @Override public java.awt.Paint getItemPaint(int row, int col) { return red; }
-                    @Override public java.awt.Paint getItemFillPaint(int row, int col) { return red; }
-                };
-        renderer.setDefaultLinesVisible(true);
-        renderer.setDefaultShapesVisible(true);
-        renderer.setDefaultShapesFilled(true);
-        renderer.setUseFillPaint(true);
-        renderer.setDefaultShape(dot);
-        renderer.setDefaultStroke(stroke);
-
-        org.jfree.chart.plot.CategoryPlot plot = new org.jfree.chart.plot.CategoryPlot(ds, xAxis, yAxis, renderer);
-        plot.setBackgroundPaint(bgCard);
-        plot.setOutlinePaint(border);
-        plot.setRangeGridlinePaint(border);
-        plot.setDomainGridlinesVisible(false);
-        plot.setRangeZeroBaselineVisible(false);
-
-        JFreeChart chart = new JFreeChart("Gastos Totais por Mês (GT)", fontBold, plot, false);
-        chart.setBackgroundPaint(bgCard);
-        chart.setBorderVisible(false);
-        chart.getTitle().setPaint(textMut);
-        chart.getTitle().setFont(fontBold);
-
-        SwingNode node = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(chart);
-            cp.setBackground(bgCard);
-            node.setContent(cp);
-        });
-
-        StackPane wrapper = new StackPane(node);
-        wrapper.setPrefHeight(220);
-
-        VBox box = new VBox(wrapper);
-        box.getStyleClass().add("card");
-        box.setPadding(Insets.EMPTY);
-        return box;
+    /** Plot em degraus com eixo de siglas ("jan/26" → "jan"), grade suave e tooltip em R$. */
+    private org.jfree.chart.plot.CategoryPlot planoDegrau(DefaultCategoryDataset ds, java.awt.Color... cores) {
+        org.jfree.chart.renderer.category.LineAndShapeRenderer rend = GraficoUtil.rendererDegrau(cores);
+        rend.setDefaultToolTipGenerator(new org.jfree.chart.labels.StandardCategoryToolTipGenerator(
+                "{0}, {1}: {2}", GraficoUtil.tooltipReais().getNumberFormat()));
+        org.jfree.chart.axis.CategoryAxis x = GraficoUtil.eixoCategorias(
+                s -> s.contains("/") ? s.substring(0, s.indexOf('/')) : s);
+        org.jfree.chart.plot.CategoryPlot plot = new org.jfree.chart.plot.CategoryPlot(
+                ds, x, GraficoUtil.eixoValores(false), rend);
+        GraficoUtil.estilizarPlot(plot, false);
+        GraficoUtil.linhaZero(plot, .6);
+        return plot;
     }
 
     // ── Tabela mensal ────────────────────────────────────────────────────

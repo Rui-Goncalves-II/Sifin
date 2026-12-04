@@ -368,7 +368,7 @@ public class RendaVariavelDetalhePanel extends BorderPane {
     }
 
     private HBox buildGraficos(List<AporteRv> aportes) {
-        // ── Dividendos por Período (hastes) ──────────────────────────────
+        // ── Dividendos por Período (colunas) ─────────────────────────────
         Map<String, Double> divMap = new LinkedHashMap<>();
         aportes.stream()
             .filter(a -> a.getTipoOp() == TipoOperacaoRv.DIVIDENDO)
@@ -379,12 +379,10 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         DefaultCategoryDataset divDs = new DefaultCategoryDataset();
         divMap.forEach((key, val) -> divDs.addValue(val, "Dividendos", key));
 
-        org.jfree.chart.renderer.category.LineAndShapeRenderer divRend =
-                GraficoUtil.rendererHastes(v -> GraficoUtil.AMBAR);
+        org.jfree.chart.renderer.category.BarRenderer divRend = GraficoUtil.rendererColunas(GraficoUtil.AMBAR);
         divRend.setDefaultToolTipGenerator(GraficoUtil.tooltipReais());
 
-        org.jfree.chart.axis.CategoryAxis xD = new org.jfree.chart.axis.CategoryAxis();
-        GraficoUtil.estilizarEixo(xD);
+        org.jfree.chart.axis.CategoryAxis xD = GraficoUtil.eixoMeses();
         org.jfree.chart.axis.NumberAxis yD = GraficoUtil.eixoValores(false);
 
         org.jfree.chart.plot.CategoryPlot divPlot = new org.jfree.chart.plot.CategoryPlot(divDs, xD, yD, divRend);
@@ -394,19 +392,15 @@ public class RendaVariavelDetalhePanel extends BorderPane {
         StackPane divPane = GraficoUtil.noGrafico(new JFreeChart(null, null, divPlot, false), 400, 240);
         divPane.setMinHeight(200);
 
-        Label divTitulo = new Label((anoSelecionado != ANO_TODOS)
+        String divTitulo = (anoSelecionado != ANO_TODOS)
                 ? "Dividendos em " + anoSelecionado
-                : "Dividendos por período");
-        divTitulo.getStyleClass().add("card-title");
+                : "Dividendos por período";
 
         ValorCotaCard vacBox = new ValorCotaCard(vacRepo.findByInvestimento(inv.getId()),
                 anoSelecionado != ANO_TODOS ? anoSelecionado : null);
         HBox.setHgrow(vacBox, Priority.ALWAYS);
 
-        VBox divBox = new VBox(8, divTitulo, divPane);
-        VBox.setVgrow(divPane, Priority.ALWAYS);
-        divBox.getStyleClass().add("card");
-        divBox.setPadding(new Insets(12, 14, 10, 14));
+        VBox divBox = GraficoUtil.card(divTitulo, divPane);
         HBox.setHgrow(divBox, Priority.ALWAYS);
 
         return new HBox(12, vacBox, divBox);

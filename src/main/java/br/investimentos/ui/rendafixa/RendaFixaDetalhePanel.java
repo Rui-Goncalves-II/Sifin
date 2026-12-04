@@ -8,6 +8,8 @@ import br.investimentos.repository.*;
 import br.investimentos.service.*;
 import br.investimentos.ui.projecao.ProjecaoPanel;
 import br.investimentos.ui.util.FormatUtil;
+import br.investimentos.ui.util.SerieZoomCard;
+import br.investimentos.ui.util.GraficoUtil;
 import br.investimentos.ui.util.GlossarioTooltip;
 import br.investimentos.ui.util.UIUtil;
 import javafx.geometry.Insets;
@@ -18,11 +20,7 @@ import javafx.scene.layout.*;
 
 import java.time.LocalDate;
 import java.util.*;
-import javafx.embed.swing.SwingNode;
 import javafx.util.StringConverter;
-import javax.swing.SwingUtilities;
-import org.jfree.chart.ChartPanel;
-import org.jfree.chart.JFreeChart;
 import org.jfree.data.category.DefaultCategoryDataset;
 
 import java.util.function.Consumer;
@@ -408,110 +406,38 @@ public class RendaFixaDetalhePanel extends BorderPane {
     }
 
     private HBox buildGraficos(List<VtaMensal> vtas, Map<Integer, Double> somaAntByVtaId) {
-        java.awt.Color bgCard  = new java.awt.Color(0x16, 0x1b, 0x22);
-        java.awt.Color border  = new java.awt.Color(0x2a, 0x34, 0x41);
-        java.awt.Color textMut = new java.awt.Color(0x7d, 0x8f, 0xa0);
-        java.awt.Color green   = new java.awt.Color(0x3f, 0xb9, 0x50);
-        java.awt.Color red     = new java.awt.Color(0xf8, 0x51, 0x49);
-        java.awt.Color blue    = new java.awt.Color(0x58, 0xa6, 0xff);
-        java.awt.Font  fontXs   = new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10);
-        java.awt.Font  fontBold = new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12);
-        java.awt.BasicStroke stroke = new java.awt.BasicStroke(
-                1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
-        java.awt.geom.Ellipse2D.Double dot = new java.awt.geom.Ellipse2D.Double(-5, -5, 10, 10);
+        // ── Saldo (VTA): todos os registros, com zoom; abre no ano selecionado ──
+        List<SerieZoomCard.Ponto> saldo = vtaRepo.findByInvestimento(inv.getId()).stream()
+                .map(v -> new SerieZoomCard.Ponto(dataDoVta(v), v.getVta()))
+                .toList();
+        SerieZoomCard saldoBox = new SerieZoomCard("Saldo por mês", saldo,
+                anoSelecionado != ANO_TODOS ? anoSelecionado : null,
+                SerieZoomCard.Estilo.ONDA, GraficoUtil.AZUL, "Nenhum VTA registrado.");
+        HBox.setHgrow(saldoBox, Priority.ALWAYS);
 
-        // ── Saldo (VTA) por Mês ──────────────────────────────────────────
-        DefaultCategoryDataset saldoDs = new DefaultCategoryDataset();
-        for (VtaMensal v : vtas)
-            saldoDs.addValue(v.getVta(), "Saldo", FormatUtil.diaMesAno(v.getPeriodoDia(), v.getPeriodoMes(), v.getPeriodoAno()));
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer saldoRend =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) { return blue; }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) { return blue; }
-            };
-        saldoRend.setDefaultLinesVisible(true); saldoRend.setDefaultShapesVisible(true);
-        saldoRend.setDefaultShapesFilled(true); saldoRend.setUseFillPaint(true);
-        saldoRend.setDefaultShape(dot); saldoRend.setDefaultStroke(stroke);
-
-        org.jfree.chart.axis.CategoryAxis xS = new org.jfree.chart.axis.CategoryAxis(null);
-        xS.setTickLabelPaint(textMut); xS.setTickLabelFont(fontXs);
-        xS.setAxisLinePaint(border); xS.setTickMarkPaint(border);
-        org.jfree.chart.axis.NumberAxis yS = new org.jfree.chart.axis.NumberAxis("R$");
-        yS.setTickLabelPaint(textMut); yS.setTickLabelFont(fontXs);
-        yS.setAxisLinePaint(border); yS.setTickMarkPaint(border);
-        yS.setAutoRangeIncludesZero(false);
-
-        org.jfree.chart.plot.CategoryPlot saldoPlot = new org.jfree.chart.plot.CategoryPlot(saldoDs, xS, yS, saldoRend);
-        saldoPlot.setBackgroundPaint(bgCard); saldoPlot.setOutlinePaint(border);
-        saldoPlot.setRangeGridlinePaint(border); saldoPlot.setDomainGridlinesVisible(false);
-
-        String saldoTitle = (anoSelecionado != ANO_TODOS)
-                ? "Saldo por Mês — " + anoSelecionado
-                : "Saldo por Mês — Total";
-        JFreeChart saldoChart = new JFreeChart(saldoTitle, fontBold, saldoPlot, false);
-        saldoChart.setBackgroundPaint(bgCard); saldoChart.setBorderVisible(false);
-        saldoChart.getTitle().setPaint(textMut); saldoChart.getTitle().setFont(fontBold);
-
-        SwingNode saldoNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(saldoChart); cp.setBackground(bgCard); saldoNode.setContent(cp);
-        });
-        StackPane saldoPane = new StackPane(saldoNode); saldoPane.setPrefSize(400, 220);
-
-        // ── Rendimento Mensal ────────────────────────────────────────────
+        // ── Rendimento por VTA (onda, eixo dia/mês) ──────────────────────
         DefaultCategoryDataset rendDs = new DefaultCategoryDataset();
         for (VtaMensal v : vtas) {
             double rMensal = rendSvc.calcularR(v) - somaAntByVtaId.getOrDefault(v.getId(), 0.0);
             rendDs.addValue(rMensal, "Rendimento", FormatUtil.diaMesAno(v.getPeriodoDia(), v.getPeriodoMes(), v.getPeriodoAno()));
         }
-
-        org.jfree.chart.renderer.category.LineAndShapeRenderer rendRend =
-            new org.jfree.chart.renderer.category.LineAndShapeRenderer() {
-                @Override public java.awt.Paint getItemPaint(int row, int col) { return textMut; }
-                @Override public java.awt.Paint getItemFillPaint(int row, int col) {
-                    Number val = rendDs.getValue(row, col);
-                    return (val != null && val.doubleValue() >= 0) ? green : red;
-                }
-            };
-        rendRend.setDefaultLinesVisible(true); rendRend.setDefaultShapesVisible(true);
-        rendRend.setDefaultShapesFilled(true); rendRend.setUseFillPaint(true);
-        rendRend.setDefaultShape(dot); rendRend.setDefaultStroke(stroke);
-
-        org.jfree.chart.axis.CategoryAxis xR = new org.jfree.chart.axis.CategoryAxis(null);
-        xR.setTickLabelPaint(textMut); xR.setTickLabelFont(fontXs);
-        xR.setAxisLinePaint(border); xR.setTickMarkPaint(border);
-        org.jfree.chart.axis.NumberAxis yR = new org.jfree.chart.axis.NumberAxis("R$");
-        yR.setTickLabelPaint(textMut); yR.setTickLabelFont(fontXs);
-        yR.setAxisLinePaint(border); yR.setTickMarkPaint(border);
-
-        org.jfree.chart.plot.CategoryPlot rendPlot = new org.jfree.chart.plot.CategoryPlot(rendDs, xR, yR, rendRend);
-        rendPlot.setBackgroundPaint(bgCard); rendPlot.setOutlinePaint(border);
-        rendPlot.setRangeGridlinePaint(border); rendPlot.setDomainGridlinesVisible(false);
-        rendPlot.setRangeZeroBaselinePaint(textMut); rendPlot.setRangeZeroBaselineVisible(true);
-
-        String rendTitle = (anoSelecionado != ANO_TODOS)
-                ? "Rendimento Mensal — " + anoSelecionado
-                : "Rendimento Mensal — Total";
-        JFreeChart rendChart = new JFreeChart(rendTitle, fontBold, rendPlot, false);
-        rendChart.setBackgroundPaint(bgCard); rendChart.setBorderVisible(false);
-        rendChart.getTitle().setPaint(textMut); rendChart.getTitle().setFont(fontBold);
-
-        SwingNode rendNode = new SwingNode();
-        SwingUtilities.invokeLater(() -> {
-            ChartPanel cp = new ChartPanel(rendChart); cp.setBackground(bgCard); rendNode.setContent(cp);
-        });
-        StackPane rendPane = new StackPane(rendNode); rendPane.setPrefSize(400, 220);
-
-        VBox saldoBox = new VBox(saldoPane);
-        saldoBox.getStyleClass().add("card"); saldoBox.setPadding(Insets.EMPTY);
-        HBox.setHgrow(saldoBox, Priority.ALWAYS);
-
-        VBox rendBox = new VBox(rendPane);
-        rendBox.getStyleClass().add("card"); rendBox.setPadding(Insets.EMPTY);
+        StackPane rendPane = GraficoUtil.graficoOnda(rendDs, GraficoUtil.eixoDiaMes(),
+                GraficoUtil.comAlfa(GraficoUtil.TEXTO_MUDO, .7),
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE,
+                400, 240);
+        rendPane.setMinHeight(200);
+        VBox rendBox = GraficoUtil.card((anoSelecionado != ANO_TODOS)
+                ? "Rendimento mensal em " + anoSelecionado
+                : "Rendimento mensal", rendPane);
         HBox.setHgrow(rendBox, Priority.ALWAYS);
 
         return new HBox(12, saldoBox, rendBox);
+    }
+
+    /** Data do VTA com o dia limitado ao tamanho do mês (como VacMensal.getData). */
+    private static java.time.LocalDate dataDoVta(VtaMensal v) {
+        java.time.YearMonth ym = java.time.YearMonth.of(v.getPeriodoAno(), v.getPeriodoMes());
+        return ym.atDay(Math.max(1, Math.min(v.getPeriodoDia(), ym.lengthOfMonth())));
     }
 
     private Label colHeader(String sigla) {

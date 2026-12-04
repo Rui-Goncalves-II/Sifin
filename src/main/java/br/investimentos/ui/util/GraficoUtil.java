@@ -32,8 +32,9 @@ import java.util.function.Function;
  * {@code docs/prototipos/graficos-pontos.html}.
  * <ul>
  *   <li>{@link #rendererArea}: linha com área em degradê, só o último ponto destacado (Valor da cota).</li>
- *   <li>{@link #rendererHastes}: haste vertical da base até o ponto, sem linha ligando (Dividendos).</li>
- *   <li>{@link #rendererAneis}: curva suavizada com pontos ocos (Rendimento mensal/acumulado).</li>
+ *   <li>{@link #rendererColunas}: colunas chapadas (Dividendos).</li>
+ *   <li>{@link #rendererDegrau}: linha em degraus com preenchimento leve (Gastos).</li>
+ *   <li>{@link #rendererAneis} / {@link #rendererOnda}: curva suave com anéis (Rendimentos, Saldo RF).</li>
  * </ul>
  */
 public final class GraficoUtil {
@@ -110,6 +111,32 @@ public final class GraficoUtil {
         return pane;
     }
 
+    /** Card com título JavaFX ({@code card-title}) e o gráfico ocupando o resto. */
+    public static javafx.scene.layout.VBox card(String titulo, javafx.scene.layout.Region grafico) {
+        javafx.scene.control.Label t = new javafx.scene.control.Label(titulo);
+        t.getStyleClass().add("card-title");
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8, t, grafico);
+        javafx.scene.layout.VBox.setVgrow(grafico, javafx.scene.layout.Priority.ALWAYS);
+        box.getStyleClass().add("card");
+        box.setPadding(new javafx.geometry.Insets(12, 14, 10, 14));
+        return box;
+    }
+
+    /**
+     * Gráfico de categorias no estilo onda (curva suave + anéis), com linha no zero, grade
+     * tracejada e tooltip em R$.
+     */
+    public static javafx.scene.layout.StackPane graficoOnda(CategoryDataset ds, CategoryAxis eixoX,
+                                                            Color corLinha, Function<Number, Color> corDoValor,
+                                                            double largura, double altura) {
+        LineAndShapeRenderer rend = rendererAneis(corLinha, corDoValor);
+        rend.setDefaultToolTipGenerator(tooltipReais());
+        CategoryPlot plot = new CategoryPlot(ds, eixoX, eixoValores(false), rend);
+        estilizarPlot(plot, true);
+        linhaZero(plot, .55);
+        return noGrafico(new org.jfree.chart.JFreeChart(null, null, plot, false), largura, altura);
+    }
+
     // ── Plot / eixos ─────────────────────────────────────────────────────
 
     /** Fundo do card, sem contorno, grade horizontal tênue. {@code tracejada} para o estilo de anéis. */
@@ -154,6 +181,57 @@ public final class GraficoUtil {
             ca.setCategoryMargin(0.0);
             ca.setMaximumCategoryLabelLines(1);
         }
+    }
+
+    private static final String[] MESES = {"jan", "fev", "mar", "abr", "mai", "jun",
+                                           "jul", "ago", "set", "out", "nov", "dez"};
+
+    /** Eixo de categorias que mostra cada chave transformada por {@code rotulo}; as chaves não mudam. */
+    public static CategoryAxis eixoCategorias(Function<String, String> rotulo) {
+        CategoryAxis eixo = new CategoryAxis() {
+            @Override
+            protected org.jfree.chart.text.TextBlock createLabel(Comparable categoria, float largura,
+                                                                 RectangleEdge borda, Graphics2D g2) {
+                String texto = rotulo.apply(String.valueOf(categoria));
+                // Rótulo maior que a categoria: mostra um a cada "passo" (sempre o último),
+                // com espaço de "passo" categorias, em vez de truncar todos em "1...".
+                int passo = 1;
+                if (largura > 0 && getPlot() instanceof CategoryPlot cp && cp.getCategories() != null) {
+                    List<?> cats = cp.getCategories();
+                    float w = g2.getFontMetrics(getTickLabelFont(categoria)).stringWidth(texto) + 8f;
+                    passo = Math.max(1, (int) Math.ceil(w / largura));
+                    int idx = cats.indexOf(categoria);
+                    if (passo > 1 && idx >= 0 && (cats.size() - 1 - idx) % passo != 0) texto = "";
+                }
+                return super.createLabel(texto, largura * passo, borda, g2);
+            }
+        };
+        estilizarEixo(eixo);
+        return eixo;
+    }
+
+    /**
+     * Chaves "MM/aaaa" (FormatUtil.mesAno) exibidas só como sigla do mês ("nov"). Meses de
+     * anos diferentes continuam separados e o tooltip segue com mês e ano.
+     */
+    public static CategoryAxis eixoMeses() {
+        return eixoCategorias(GraficoUtil::siglaMes);
+    }
+
+    /** Chaves "dd/MM/aaaa" (FormatUtil.diaMesAno) exibidas como "dd/MM"; o tooltip mantém o ano. */
+    public static CategoryAxis eixoDiaMes() {
+        return eixoCategorias(s -> s.length() >= 5 && s.charAt(2) == '/' ? s.substring(0, 5) : s);
+    }
+
+    private static String siglaMes(String s) {
+        int barra = s.indexOf('/');
+        if (barra > 0) {
+            try {
+                int mes = Integer.parseInt(s.substring(0, barra));
+                if (mes >= 1 && mes <= 12) return MESES[mes - 1];
+            } catch (NumberFormatException ignorado) { /* não é "MM/aaaa": mostra como veio */ }
+        }
+        return s;
     }
 
     public static NumberAxis eixoValores(boolean decimais) {
@@ -246,47 +324,89 @@ public final class GraficoUtil {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
     }
 
-    // ── Hastes (categorias) ──────────────────────────────────────────────
+    // ── Colunas (categorias) ─────────────────────────────────────────────
+
+    /** Colunas chapadas (sem brilho nem sombra), cor única, largura limitada para poucos meses. */
+    public static org.jfree.chart.renderer.category.BarRenderer rendererColunas(Color cor) {
+        org.jfree.chart.renderer.category.BarRenderer r = new org.jfree.chart.renderer.category.BarRenderer();
+        r.setBarPainter(new org.jfree.chart.renderer.category.StandardBarPainter());
+        r.setShadowVisible(false);
+        r.setDrawBarOutline(false);
+        r.setSeriesPaint(0, comAlfa(cor, .85));
+        r.setMaximumBarWidth(0.06);
+        r.setItemMargin(0);
+        return r;
+    }
+
+    // ── Degraus (categorias, uma ou mais séries) ─────────────────────────
 
     /**
-     * Haste vertical do zero até o valor, com ponto cheio na ponta e sem linha ligando
-     * os pontos. A haste fica com α .5 da cor do ponto.
+     * Linha em degrau: o valor fica parado até o mês seguinte e então sobe/desce na vertical.
+     * Preenchimento leve até o zero e ponto pequeno no início de cada degrau. Cada série usa
+     * a cor de {@code cores} na mesma posição (também na legenda).
      */
-    public static LineAndShapeRenderer rendererHastes(Function<Number, Color> corDoValor) {
+    public static LineAndShapeRenderer rendererDegrau(Color... cores) {
         LineAndShapeRenderer r = new LineAndShapeRenderer(false, true) {
-            @Override public Paint getItemPaint(int row, int col) {
-                return corDoValor.apply(getPlot().getDataset().getValue(row, col));
-            }
-            @Override public Paint getItemFillPaint(int row, int col) { return getItemPaint(row, col); }
-
             @Override
             public void drawItem(Graphics2D g2, CategoryItemRendererState state, Rectangle2D area,
                                  CategoryPlot plot, CategoryAxis xAxis, ValueAxis yAxis,
                                  CategoryDataset ds, int row, int col, int pass) {
-                Number v = ds.getValue(row, col);
-                if (pass == 0 && v != null) {
-                    double x = xAxis.getCategoryMiddle(col, getColumnCount(), area, plot.getDomainAxisEdge());
-                    double y0 = yAxis.valueToJava2D(0, area, plot.getRangeAxisEdge());
-                    double y = yAxis.valueToJava2D(v.doubleValue(), area, plot.getRangeAxisEdge());
-                    g2.setPaint(comAlfa(corDoValor.apply(v), .5));
-                    g2.setStroke(new BasicStroke(Math.max(1f, LINHA), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-                    g2.draw(new java.awt.geom.Line2D.Double(x, y0, x, y));
-                }
+                if (pass == 0 && col == 0) desenharDegrau(g2, area, plot, xAxis, yAxis, ds, row,
+                        cores[row % cores.length], ds.getRowCount());
                 super.drawItem(g2, state, area, plot, xAxis, yAxis, ds, row, col, pass);
             }
         };
+        for (int i = 0; i < cores.length; i++) {
+            r.setSeriesPaint(i, cores[i]);
+            r.setSeriesFillPaint(i, cores[i]);
+        }
         r.setUseFillPaint(true);
         r.setDefaultShapesFilled(true);
-        r.setAutoPopulateSeriesShape(false);   // senão o DrawingSupplier troca o círculo por quadrado
-        r.setDefaultShape(circulo(RAIO_PONTO));
         r.setDrawOutlines(false);
+        r.setAutoPopulateSeriesShape(false);
+        r.setDefaultShape(circulo(RAIO_PONTO - .5));
+        r.setDefaultLegendShape(circulo(4));
         return r;
+    }
+
+    private static void desenharDegrau(Graphics2D g2, Rectangle2D area, CategoryPlot plot, CategoryAxis xAxis,
+                                       ValueAxis yAxis, CategoryDataset ds, int row, Color cor, int nSeries) {
+        int n = ds.getColumnCount();
+        double base = yAxis.valueToJava2D(0, area, plot.getRangeAxisEdge());
+        base = Math.max(area.getMinY(), Math.min(area.getMaxY(), base));
+        Path2D.Double linha = new Path2D.Double();
+        double x0 = Double.NaN, xFim = Double.NaN, yAnt = Double.NaN;
+        for (int c = 0; c < n; c++) {
+            Number v = ds.getValue(row, c);
+            if (v == null) continue;
+            double x = xAxis.getCategoryMiddle(c, n, area, plot.getDomainAxisEdge());
+            double y = yAxis.valueToJava2D(v.doubleValue(), area, plot.getRangeAxisEdge());
+            if (Double.isNaN(x0)) { linha.moveTo(x, y); x0 = x; }
+            else { linha.lineTo(x, yAnt); linha.lineTo(x, y); }
+            yAnt = y;
+            xFim = x;
+        }
+        if (Double.isNaN(x0)) return;
+        // o último mês também ganha um degrau visível (meia categoria), senão vira um ponto solto
+        double meia = (xAxis.getCategoryEnd(0, n, area, plot.getDomainAxisEdge())
+                - xAxis.getCategoryStart(0, n, area, plot.getDomainAxisEdge())) / 2;
+        xFim += meia;
+        linha.lineTo(xFim, yAnt);
+        Path2D.Double preenchimento = new Path2D.Double(linha);
+        preenchimento.lineTo(xFim, base);
+        preenchimento.lineTo(x0, base);
+        preenchimento.closePath();
+        g2.setPaint(comAlfa(cor, nSeries > 1 ? .05 : .09));   // várias séries: mais leve para não embolar
+        g2.fill(preenchimento);
+        g2.setPaint(cor);
+        g2.setStroke(traco(LINHA));
+        g2.draw(linha);
     }
 
     // ── Anéis e curva suave (categorias) ─────────────────────────────────
 
     /**
-     * Curva suavizada (Catmull-Rom) com anéis ocos: miolo na cor do card, contorno na cor
+     * Curva suavizada (cúbica monotônica) com anéis ocos: miolo na cor do card, contorno na cor
      * do ponto. Com mais de {@link #MAX_PONTOS_VISIVEIS} pontos fica só o último anel.
      *
      * @param corLinha   cor da curva
@@ -322,6 +442,59 @@ public final class GraficoUtil {
         return r;
     }
 
+    /**
+     * Versão XY da onda, para séries com eixo de datas e zoom: curva suave sobre todos os
+     * pontos e anéis ocos. Visibilidade dos anéis fica a cargo de quem usa
+     * ({@code setSeriesShapesVisible}), conforme a quantidade de pontos na janela.
+     *
+     * @param corDoItem cor do anel de cada item (ex.: verde quando é o valor de hoje)
+     */
+    public static XYLineAndShapeRenderer rendererOnda(Color corLinha, Function<Integer, Color> corDoItem) {
+        XYLineAndShapeRenderer r = new XYLineAndShapeRenderer(false, true) {
+            private boolean curvaDesenhada;
+
+            @Override
+            public XYItemRendererState initialise(Graphics2D g2, Rectangle2D area, XYPlot plot,
+                                                  XYDataset ds, PlotRenderingInfo info) {
+                curvaDesenhada = false;
+                return super.initialise(g2, area, plot, ds, info);
+            }
+
+            @Override public Paint getItemOutlinePaint(int serie, int item) { return corDoItem.apply(item); }
+            @Override public Paint getItemPaint(int serie, int item) { return corDoItem.apply(item); }
+
+            @Override
+            public void drawItem(Graphics2D g2, XYItemRendererState state, Rectangle2D area,
+                                 PlotRenderingInfo info, XYPlot plot, ValueAxis xAxis, ValueAxis yAxis,
+                                 XYDataset ds, int serie, int item,
+                                 org.jfree.chart.plot.CrosshairState ch, int pass) {
+                if (pass == 0 && !curvaDesenhada) {
+                    curvaDesenhada = true;
+                    List<double[]> pts = new ArrayList<>();
+                    for (int i = 0; i < ds.getItemCount(serie); i++) {
+                        pts.add(new double[]{
+                            xAxis.valueToJava2D(ds.getXValue(serie, i), area, plot.getDomainAxisEdge()),
+                            yAxis.valueToJava2D(ds.getYValue(serie, i), area, plot.getRangeAxisEdge())});
+                    }
+                    Path2D.Double p = new Path2D.Double();
+                    suavizar(p, pts);
+                    g2.setPaint(corLinha);
+                    g2.setStroke(traco(LINHA));
+                    g2.draw(p);
+                }
+                super.drawItem(g2, state, area, info, plot, xAxis, yAxis, ds, serie, item, ch, pass);
+            }
+        };
+        r.setUseFillPaint(true);
+        r.setSeriesFillPaint(0, FUNDO_CARD);
+        r.setDrawOutlines(true);
+        r.setUseOutlinePaint(true);
+        r.setSeriesOutlineStroke(0, new BasicStroke(1.8f));
+        r.setAutoPopulateSeriesShape(false);
+        r.setSeriesShape(0, circulo(RAIO_PONTO + .5));
+        return r;
+    }
+
     private static void desenharCurva(Graphics2D g2, Rectangle2D area, CategoryPlot plot, CategoryAxis xAxis,
                                       ValueAxis yAxis, CategoryDataset ds, int row, Color cor) {
         int n = ds.getColumnCount();
@@ -340,16 +513,40 @@ public final class GraficoUtil {
         g2.draw(p);
     }
 
-    /** Catmull-Rom → Bézier cúbica (tensão 1/6), mesmo desenho do protótipo. */
+    /**
+     * Interpolação cúbica monotônica (Fritsch–Carlson) em Bézier: suave como o protótipo, mas
+     * a curva nunca passa do valor dos pontos vizinhos, então não inventa quedas ou picos
+     * entre registros (ex.: antes de um aporte grande no saldo).
+     */
     private static void suavizar(Path2D.Double p, List<double[]> P) {
-        if (P.isEmpty()) return;
+        int n = P.size();
+        if (n == 0) return;
         p.moveTo(P.get(0)[0], P.get(0)[1]);
-        for (int i = 0; i < P.size() - 1; i++) {
-            double[] p0 = P.get(Math.max(0, i - 1)), p1 = P.get(i), p2 = P.get(i + 1),
-                     p3 = P.get(Math.min(P.size() - 1, i + 2));
-            p.curveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
-                      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
-                      p2[0], p2[1]);
+        if (n == 1) return;
+        double[] d = new double[n - 1], m = new double[n];
+        for (int i = 0; i < n - 1; i++) {
+            double dx = P.get(i + 1)[0] - P.get(i)[0];
+            d[i] = dx == 0 ? 0 : (P.get(i + 1)[1] - P.get(i)[1]) / dx;
+        }
+        m[0] = d[0];
+        m[n - 1] = d[n - 2];
+        for (int i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+        for (int i = 0; i < n - 1; i++) {
+            if (d[i] == 0) { m[i] = 0; m[i + 1] = 0; continue; }
+            double a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+            if (h > 9) {
+                double t = 3 / Math.sqrt(h);
+                m[i] = t * a * d[i];
+                m[i + 1] = t * b * d[i];
+            }
+        }
+        for (int i = 0; i < n - 1; i++) {
+            double[] a = P.get(i), b = P.get(i + 1);
+            double dx = b[0] - a[0];
+            if (dx == 0) { p.lineTo(b[0], b[1]); continue; }
+            p.curveTo(a[0] + dx / 3, a[1] + m[i] * dx / 3,
+                      b[0] - dx / 3, b[1] - m[i + 1] * dx / 3,
+                      b[0], b[1]);
         }
     }
 }

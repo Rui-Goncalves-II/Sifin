@@ -345,53 +345,25 @@ public class DashboardPanel extends BorderPane {
 
         // ── Rendimento Mensal / Acumulado (anéis e curva suave) ─────────
         DefaultCategoryDataset monthlyData = buildMonthlyData();
-        StackPane monthlyWrapper = graficoAneis(monthlyData,
-                new java.awt.Color(0x7d, 0x8f, 0xa0, 178),
-                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE);
+        StackPane monthlyWrapper = GraficoUtil.graficoOnda(monthlyData, GraficoUtil.eixoMeses(),
+                GraficoUtil.comAlfa(GraficoUtil.TEXTO_MUDO, .7),
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.VERDE, 360, 220);
 
         DefaultCategoryDataset accData = buildAccumulatedData();
-        StackPane accWrapper = graficoAneis(accData, GraficoUtil.ROXO,
-                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.ROXO);
+        StackPane accWrapper = GraficoUtil.graficoOnda(accData, GraficoUtil.eixoMeses(), GraficoUtil.ROXO,
+                v -> v != null && v.doubleValue() < 0 ? GraficoUtil.VERMELHO : GraficoUtil.ROXO, 360, 220);
 
-        VBox pieBox = cardGrafico("Alocação", pieWrapper);
+        VBox pieBox = GraficoUtil.card("Alocação", pieWrapper);
         HBox.setHgrow(pieBox, Priority.NEVER);
 
-        VBox monthlyBox = cardGrafico("Rendimento mensal", monthlyWrapper);
+        VBox monthlyBox = GraficoUtil.card("Rendimento mensal", monthlyWrapper);
         HBox.setHgrow(monthlyBox, Priority.ALWAYS);
 
-        VBox accBox = cardGrafico("Rendimento acumulado", accWrapper);
+        VBox accBox = GraficoUtil.card("Rendimento acumulado", accWrapper);
         HBox.setHgrow(accBox, Priority.ALWAYS);
 
         hbox.getChildren().addAll(pieBox, monthlyBox, accBox);
         return hbox;
-    }
-
-    /** Card com título JavaFX (mesmo padrão do card Valor da Cota) e o gráfico ocupando o resto. */
-    private VBox cardGrafico(String titulo, StackPane grafico) {
-        Label t = new Label(titulo);
-        t.getStyleClass().add("card-title");
-        VBox box = new VBox(8, t, grafico);
-        VBox.setVgrow(grafico, Priority.ALWAYS);
-        box.getStyleClass().add("card");
-        box.setPadding(new Insets(12, 14, 10, 14));
-        return box;
-    }
-
-    /** Gráfico de categorias no estilo "anéis e curva suave", com linha no zero e grade tracejada. */
-    private StackPane graficoAneis(DefaultCategoryDataset ds, java.awt.Color corLinha,
-                                   java.util.function.Function<Number, java.awt.Color> corDoValor) {
-        org.jfree.chart.renderer.category.LineAndShapeRenderer rend = GraficoUtil.rendererAneis(corLinha, corDoValor);
-        rend.setDefaultToolTipGenerator(GraficoUtil.tooltipReais());
-
-        org.jfree.chart.axis.CategoryAxis x = new org.jfree.chart.axis.CategoryAxis();
-        GraficoUtil.estilizarEixo(x);
-        org.jfree.chart.axis.NumberAxis y = GraficoUtil.eixoValores(false);
-
-        org.jfree.chart.plot.CategoryPlot plot = new org.jfree.chart.plot.CategoryPlot(ds, x, y, rend);
-        GraficoUtil.estilizarPlot(plot, true);
-        GraficoUtil.linhaZero(plot, .55);
-
-        return GraficoUtil.noGrafico(new JFreeChart(null, null, plot, false), 360, 220);
     }
 
     private DefaultCategoryDataset buildMonthlyData() {
